@@ -55,5 +55,23 @@ class SyncTest(unittest.TestCase):
             self.assertTrue(os.access(os.path.join(d, "new", "run.sh"), os.X_OK))
 
 
+class TempCloneTest(unittest.TestCase):
+    """2026-12-05 用户：公开版不用放在 Mac 上 → 不填 --dir 时用临时 clone，用完即丢。"""
+    def test_default_uses_throwaway_dir(self):
+        seen = []
+        orig = rp.release
+        rp.release = lambda d, push: seen.append((d, push, os.path.isdir(os.path.dirname(d)))) or 0
+        try:
+            self.assertEqual(rp.main([]), 0)
+        finally:
+            rp.release = orig
+        d, push, existed = seen[0]
+        self.assertFalse(push)
+        self.assertTrue(existed)
+        self.assertTrue(os.path.basename(os.path.dirname(d)).startswith("public-release-"))
+        self.assertFalse(os.path.exists(os.path.dirname(d)))   # 结束后已丢
+        self.assertFalse(hasattr(rp, "DEFAULT_DIR"))
+
+
 if __name__ == "__main__":
     unittest.main()

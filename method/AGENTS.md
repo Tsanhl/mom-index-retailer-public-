@@ -55,7 +55,7 @@
 11. **公开看板只放占比和标签**（用户 2026-12-05）：`docs/` 只由 `method/automation/publish_public.py` 写，不放原帖原话、用户名、链接；不要把 `data/`、logging 或其他档案放进 `docs/`。
 12. **两个仓库分开，私有先、公开要用户说**（用户 2026-12-05）：
     - 私有仓库 `origin` ＝ github.com/Tsanhl/retail-investor-mom-index-（完整项目，logging 内容与 `data/` 仍不上传）：所有提交、每日运行的 `docs/` 都只推这里。
-    - 公开仓库 ＝ github.com/Tsanhl/mom-index-retailer-public-（本机资料夹 `../mom-index-retailer-public-`，独立历史、作者一律 `Tsanhl@users.noreply.github.com`）：**只在用户明确说「发布公开」时**跑 `python3 method/automation/release_public.py --push`；先不加 `--push` 预览。每日运行、修 bug、改文件都不碰公开仓库。
+    - 公开仓库 ＝ github.com/Tsanhl/mom-index-retailer-public-（Mac 上不留公开仓库资料夹：发布时临时 clone、推完即丢；独立历史、作者一律 `Tsanhl@users.noreply.github.com`）：**只在用户明确说「发布公开」时**跑 `python3 method/automation/release_public.py --push`；先不加 `--push` 预览。每日运行、修 bug、改文件都不碰公开仓库。
     - 两个仓库提交都用 noreply 邮箱（本仓库 `git config --local user.email` 已设），不用个人邮箱。
 
 ## 关键档案

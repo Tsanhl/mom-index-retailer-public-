@@ -76,6 +76,11 @@ class PipelineUsesCaptureTests(unittest.TestCase):
         # 只抓了 ANT 吧：大盘、半导体整组没抓到 → 缺吧＋缺来源（不走 HTTP 补）
         self.assertIn("nasdaq", m["guba_missing_boards"])
         self.assertIn({"sector": "nasdaq", "source": "GUBA"}, m["missing_sources"])
+        # 2026-12-05：抓取总数漏斗（抓回 3 → 有效 3 → 新帖 3；三帖都是「止盈了」＝逃出）
+        cf = m["crawl_funnel"]
+        self.assertEqual(cf["crawled"], {"xhs": 0, "guba": 3, "tiger": 0, "total": 3})
+        self.assertEqual((cf["valid"], cf["new"], cf["seen_before"]), (3, 3, 0))
+        self.assertEqual(cf["signals"]["attitude"], 3)
 
 
 if __name__ == "__main__":

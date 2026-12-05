@@ -123,3 +123,25 @@ class WeeklyNoteTest(unittest.TestCase):
     def test_counts_suggestions(self):
         note = self._note("| XHS | 纳指 | 34 | 8.8 | 8.8 | 建议换 |\n| XHS | ANT止损 | 0 | 0.0 | 0.0 | 一周没帖 |\n")
         self.assertIn("建议换 2 个", note)
+
+
+class FunnelAndMixedTest(unittest.TestCase):
+    """2026-12-05 用户：抓取总数给参考；「偏恐慌却看多」要说明。"""
+    CF = {"crawled": {"xhs": 1050, "guba": 1426, "tiger": 251, "total": 2727}, "valid": 1384, "new": 769,
+          "seen_before": 615, "personal": 726, "signals": {"attitude": 44, "emotion": 16, "stance": 29}}
+
+    def test_funnel_line(self):
+        data = dict(DATA, run_manifest=dict(DATA["run_manifest"], crawl_funnel=self.CF))
+        md = summary.build(data)["markdown"]
+        self.assertIn("抓回 2727 条（小红书 1050／股吧 1426／老虎 251）", md)
+        self.assertIn("今天新出现 769（另 615 条前几天已算过）", md)
+        self.assertEqual(summary.funnel_line({}), "")   # 旧数据没有漏斗 → 不显示
+
+    def test_mixed_note_only_when_directions_conflict(self):
+        bear_flow = dict(FLOW, label="偏逃出", emotion={"label": "偏恐慌"}, stance={"label": "看多"})
+        self.assertTrue(summary.mixed(bear_flow))
+        self.assertIn(summary.MIXED_NOTE, summary.build(dict(DATA, flow_all=bear_flow))["markdown"])
+        same = dict(FLOW, label="偏逃出", emotion={"label": "偏恐慌"}, stance={"label": "看空"})
+        self.assertFalse(summary.mixed(same))
+        self.assertFalse(summary.mixed(dict(FLOW, label="样本不足", stance={"label": "看多"})))
+        self.assertFalse(summary.mixed(None))

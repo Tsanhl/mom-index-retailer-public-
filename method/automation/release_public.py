@@ -5,11 +5,12 @@
   公开仓库        ＝ github.com/Tsanhl/mom-index-retailer-public-（独立历史、noreply 作者；只在用户说「发布公开」时推）
 
 做法：取私有仓库 HEAD 已提交的档案（不含未提交的改动），去掉 EXCLUDE（本机资料、logging 内容等），
-复制到公开仓库的本机资料夹（默认与本项目并排：../mom-index-retailer-public-），
+复制到公开仓库的临时 clone（2026-12-05 用户：公开版不用放在 Mac 上——每次从 GitHub 临时 clone，推完即丢），
 检查没有原帖原话、用户名、链接、本机用户名、个人邮箱，再用 noreply 作者提交；加 --push 才推送。
 
-  python3 method/automation/release_public.py           # 预览：同步到本机资料夹，列出新增／更新／删除，不提交
+  python3 method/automation/release_public.py           # 预览：列出新增／更新／删除，不提交
   python3 method/automation/release_public.py --push    # 用户说「发布公开」后才用：提交并推送
+  （--dir <资料夹> 可改用固定的本机资料夹，一般不用）
 
 每日运行（run_daily.sh）不会调用本档：公开仓库只在用户说时更新。
 """
@@ -18,12 +19,12 @@ import getpass
 import os
 import subprocess
 import sys
+import tempfile
 from datetime import datetime
 from typing import Dict, Iterable, List, Optional
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PUBLIC_URL = "https://github.com/Tsanhl/mom-index-retailer-public-.git"
-DEFAULT_DIR = os.path.join(os.path.dirname(ROOT), "mom-index-retailer-public-")
 AUTHOR_NAME, AUTHOR_EMAIL = "Tsanhl", "Tsanhl@users.noreply.github.com"
 
 # 不进公开仓库：本机运行资料、logging 内容（只留写法指南）、摘要、周检报告、运行输出、密钥档。
@@ -131,8 +132,15 @@ def sync(files: Dict[str, Dict], public_dir: str) -> Dict[str, List[str]]:
 def main(argv: Optional[List[str]] = None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--push", action="store_true", help="提交并推送到公开仓库（用户说「发布公开」后才用）")
-    ap.add_argument("--dir", default=DEFAULT_DIR, help="公开仓库的本机资料夹")
+    ap.add_argument("--dir", default=None, help="公开仓库的本机资料夹（不填＝临时 clone，用完即丢）")
     a = ap.parse_args(argv)
+    if a.dir:
+        return release(a.dir, a.push)
+    with tempfile.TemporaryDirectory(prefix="public-release-") as tmp:   # 临时 clone：GitHub 上都有，丢掉不损失
+        return release(os.path.join(tmp, "repo"), a.push)
+
+
+def release(public_dir: str, push: bool) -> int:
     if _git(["status", "--porcelain", "--untracked-files=no"], ROOT).stdout.strip():
         print("提醒：私有仓库有未提交的改动，这些不会发布（只发布已提交的 HEAD）")
     files = committed_files()
@@ -140,25 +148,25 @@ def main(argv: Optional[List[str]] = None) -> int:
     if leaks:
         print("不发布：\n  " + "\n  ".join(leaks), file=sys.stderr)
         return 1
-    prepare_dir(a.dir)
-    res = sync(files, a.dir)
+    prepare_dir(public_dir)
+    res = sync(files, public_dir)
     head = _git(["rev-parse", "--short", "HEAD"], ROOT).stdout.strip()
-    print(f"公开仓库资料夹 {a.dir}：新增 {len(res['added'])}、更新 {len(res['changed'])}、删除 {len(res['removed'])}"
+    print(f"公开仓库：新增 {len(res['added'])}、更新 {len(res['changed'])}、删除 {len(res['removed'])}"
           f"（来源：私有仓库 {head}，{len(files)} 个档）")
     for k in ("added", "changed", "removed"):
         for p in res[k][:40]:
             print(f"  {k[0].upper()} {p}")
-    if not a.push:
+    if not push:
         print("预览完成，未提交、未推送（用户说「发布公开」后再加 --push）")
         return 0
-    _git(["add", "-A"], a.dir)
-    if _git(["diff", "--cached", "--quiet"], a.dir, check=False).returncode == 0:
+    _git(["add", "-A"], public_dir)
+    if _git(["diff", "--cached", "--quiet"], public_dir, check=False).returncode == 0:
         print("公开仓库没有变化，不提交")
         return 0
     day = datetime.now().strftime("%Y-%m-%d")
     _git(["-c", f"user.name={AUTHOR_NAME}", "-c", f"user.email={AUTHOR_EMAIL}",
-          "commit", "-q", "-m", f"发布 {day}（私有仓库 {head}）"], a.dir)
-    _git(["push", "-q", "origin", "HEAD:main"], a.dir)
+          "commit", "-q", "-m", f"发布 {day}（私有仓库 {head}）"], public_dir)
+    _git(["push", "-q", "origin", "HEAD:main"], public_dir)
     print("已推送到公开仓库 " + PUBLIC_URL)
     return 0
 

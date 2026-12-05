@@ -417,7 +417,7 @@
  ],
  "macro": {
   "date": "2026-12-04",
-  "fetched_at": "2026-12-05T18:46:25.956380+00:00",
+  "fetched_at": "2026-12-05T22:19:04.175900+00:00",
   "source": "yahoo",
   "symbols": {
    "nasdaq": {
@@ -1355,8 +1355,8 @@
   "rule": "同一帖出现在多个板块时，每个板块都计入（用户 2026-12-04 决定）"
  },
  "run_manifest": {
-  "run_id": "20261205T184500",
-  "started_at": "2026-12-05T18:45:00.569467",
+  "run_id": "20261205T221738",
+  "started_at": "2026-12-05T22:17:38.024669",
   "status": "success",
   "total_posts": 1384,
   "by_source": {
@@ -1384,7 +1384,24 @@
   "dedup_cross_day": 658,
   "macro_status": "ok",
   "alerts_fired": 0,
-  "alerts_enabled": true
+  "alerts_enabled": true,
+  "crawl_funnel": {
+   "crawled": {
+    "xhs": 1050,
+    "guba": 1426,
+    "tiger": 251,
+    "total": 2727
+   },
+   "valid": 1384,
+   "new": 769,
+   "seen_before": 615,
+   "personal": 726,
+   "signals": {
+    "attitude": 44,
+    "emotion": 16,
+    "stance": 29
+   }
+  }
  },
  "public": true,
  "public_notice": "公开版：只放占比和标签，不放原帖原话、用户名和链接。下载仓库、用自己的 Chrome 登录状态跑流程，本机看板就是含原话的完整版。",
@@ -1406,5 +1423,5 @@
    "text": "仓库 github.com/Tsanhl/mom-index-retailer-public-（程序、说明、去掉原话的看板数据）；看板 https://tsanhl.github.io/mom-index-retailer-public-/，由原作者决定何时更新。下载后照 SETUP.md 设置，每天几点跑你自己定，本机看板是含原话、每天更新的完整版。"
   }
  ],
- "published_at": "2026-12-05T18:46:28"
+ "published_at": "2026-12-05T22:19:06"
 }

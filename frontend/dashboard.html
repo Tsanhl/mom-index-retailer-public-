@@ -566,7 +566,24 @@ function renderHeadline(data) {
       <span><span class="k">看法</span>看多 <b style="color:#c084fc">${sa.bull || 0}</b> : 看空 <b style="color:#cbd5e1">${sa.bear || 0}</b>${sa.bull_share != null ? `（看多占 ${sa.bull_share}%）` : ''}</span>
       ${fa.last48h ? `<span><span class="k">近 48 小时</span>冲 ${fa.last48h.rush} : 逃 ${fa.last48h.flush}</span>` : ''}</div>
     <div class="row">${keys.map(k => `<span><span class="k" style="color:${SECTOR_COLORS[k] || '#94a3b8'}">${escapeHtml(SECTOR_NAMES[k] || k)}</span>${tags((latest.sectors[k] || {}).flow)}</span>`).join('')}</div>
-    `;
+    ${funnelNote(data.run_manifest?.crawl_funnel, data.run_manifest?.age_window?.max_age_days || 7)}${mixedNote(fa)}`;
+}
+
+// 2026-12-05 用户：抓了多少帖也给参考（抓回 → 有效 → 今天新帖 → 有表态）。
+function funnelNote(cf, days) {
+  if (!cf || !cf.crawled) return '';
+  const n = x => Number(x || 0).toLocaleString('en-US'), c = cf.crawled, sg = cf.signals || {};
+  return `<div class="note" style="margin-top:6px">抓取总数：抓回 <b>${n(c.total)}</b> 条（小红书 ${n(c.xhs)}／股吧 ${n(c.guba)}／老虎 ${n(c.tiger)}）
+    → 去掉空帖、重复、新闻、${days} 天前旧帖后 <b>${n(cf.valid)}</b> → 今天新出现 <b>${n(cf.new)}</b>（另 ${n(cf.seen_before)} 条前几天已算过）
+    → 有表态：态度 ${n(sg.attitude)}、情绪 ${n(sg.emotion)}、看法 ${n(sg.stance)} 帖。大多数帖只是闲聊、提问或转述，不表态不计。</div>`;
+}
+
+// 2026-12-05 用户：「偏恐慌却看多？」——三项从不同的帖算，方向不一致时说明。
+function mixedNote(fa) {
+  const dir = (l, up, down) => !l ? 0 : (l.includes(up) ? 1 : l.includes(down) ? -1 : 0);
+  const d = [dir(fa.label, '冲进', '逃出'), dir((fa.emotion || {}).label, '贪婪', '恐慌'), dir((fa.stance || {}).label, '看多', '看空')];
+  if (!(d.includes(1) && d.includes(-1))) return '';
+  return `<div class="note" style="margin-top:4px;color:#fbbf24">三项方向不一致不是算错：态度看「有没有在买／卖」，情绪看用词，看法看「说涨／说跌」，多半出自不同的帖（例：一批人止损离场，另一批人没动作、只说长期看好）。代表散户分歧，样本小时更要看原帖。</div>`;
 }
 
 function renderTickerFlow(data) {

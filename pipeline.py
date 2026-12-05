@@ -138,6 +138,7 @@ def _manifest_summary(manifest):
         "guba_stats": manifest.get("guba_stats", {}),
         "keyword_yield": manifest.get("keyword_yield", {}),
         "overlap": manifest.get("overlap", {}),
+        "crawl_funnel": manifest.get("crawl_funnel", {}),   # 2026-12-05：抓回／有效／新帖／有表态
     }
 
 
@@ -221,6 +222,7 @@ def run_pipeline():
         print("\n📡 第1步: 数据采集（小红书 → 股吧 → 老虎社区）")
 
         all_posts = {}
+        _crawled = {"xhs": 0, "guba": 0, "tiger": 0}   # 2026-12-05：抓回的总条数（看板「抓取总数」参考）
 
         # 小红书 — 第一来源：今日 Chrome 抓取檔（data/capture/<日>/xhs.json）。
         # 無抓取檔 → 小紅書缺來源（2026-12-04 起不再有 API 後備）。
@@ -230,6 +232,8 @@ def run_pipeline():
                 _xhs_stats = {}
                 xhs_data = load_capture("xhs", stats=_xhs_stats)
                 manifest["source_modes"]["xhs"] = "chrome_capture"
+                _crawled["xhs"] = sum(len(v) for v in xhs_data.values()) + sum(
+                    _xhs_stats.get(k, 0) for k in ("dropped_unknown_sector", "dropped_empty", "deduped", "dropped_bad_keyword"))
                 manifest["capture_dropped"]["xhs"] = (
                     _xhs_stats.get("dropped_unknown_sector", 0) + _xhs_stats.get("dropped_empty", 0)
                     + _xhs_stats.get("deduped", 0) + _xhs_stats.get("dropped_bad_keyword", 0)
@@ -266,6 +270,7 @@ def run_pipeline():
                         _grows = json.load(_gf).get("rows", [])
                     _gstats = {}
                     guba_data = guba_from_capture(_grows, stats=_gstats)
+                    _crawled["guba"] = len(_grows)
                     manifest["source_modes"]["guba"] = "chrome_capture"
                     manifest["guba_stats"] = _gstats
                     manifest["guba_missing_boards"] = guba_missing_boards(_grows)
@@ -289,6 +294,7 @@ def run_pipeline():
                 for sector, posts in tiger_data.items():
                     all_posts[sector] = all_posts.get(sector, []) + posts
                 manifest["tiger_stats"] = dict(TIGER_LAST_STATS)
+                _crawled["tiger"] = sum(v.get("seen", 0) for v in TIGER_LAST_STATS.values())
                 manifest["source_modes"]["tiger"] = "http"
             except Exception as e:
                 manifest["collection_errors"]["tiger"] = str(e)
@@ -327,6 +333,7 @@ def run_pipeline():
             all_posts[_sector], _too_old[_sector] = filter_by_age(all_posts[_sector], POST_MAX_AGE_DAYS)
         manifest["age_window"] = {"max_age_days": POST_MAX_AGE_DAYS, "dropped_by_sector": _too_old,
                                   "dropped_total": sum(_too_old.values())}
+        _in_window = _count_posts(all_posts)["total"]
         if manifest["age_window"]["dropped_total"]:
             print(f"  {POST_MAX_AGE_DAYS} 天窗口外的旧帖去掉 {manifest['age_window']['dropped_total']} 条：{_too_old}")
 
@@ -380,6 +387,21 @@ def run_pipeline():
         _unique = unique_results(analysis_results)
         _all_flow = aggregate_flow(_unique, quotes=8)
         sector_views = {}
+        # 2026-12-05 用户：「抓了多少帖」也给参考。抓回 → 有效（去空帖、重复、新闻、窗口外）→ 今天新帖 → 有表态。
+        _c, _e, _st = _all_flow["counts"], _all_flow["emotion"], _all_flow["stance"]
+        manifest["crawl_funnel"] = {
+            "crawled": {**_crawled, "total": sum(_crawled.values())},
+            "valid": _in_window,
+            "new": len(_unique),
+            "seen_before": max(_in_window - len(_unique), 0),
+            "personal": _all_flow["counted"],
+            "signals": {"attitude": _c["rush"] + _c["flush"] + _c["ask"], "emotion": _e["greed"] + _e["fear"],
+                        "stance": _st["bull"] + _st["bear"]},
+        }
+        _cf = manifest["crawl_funnel"]
+        print(f"  抓回 {_cf['crawled']['total']} 条（小红书 {_crawled['xhs']}／股吧 {_crawled['guba']}／老虎 {_crawled['tiger']}）"
+              f" → 有效 {_cf['valid']} → 今天新帖 {_cf['new']}（另 {_cf['seen_before']} 条前几天已算过）"
+              f" → 有表态：态度 {_cf['signals']['attitude']}、情绪 {_cf['signals']['emotion']}、看法 {_cf['signals']['stance']}")
         print(f"  整体（{len(_unique)} 帖，去重后）：{_all_flow['label']}（冲进 {_all_flow['counts']['rush']}／逃出 {_all_flow['counts']['flush']}）"
               + f"；情绪 {_all_flow['emotion']['label']}（贪婪 {_all_flow['emotion']['greed']}／恐慌 {_all_flow['emotion']['fear']}）"
               + f"；看法 {_all_flow['stance']['label']}（看多 {_all_flow['stance']['bull']}／看空 {_all_flow['stance']['bear']}）")

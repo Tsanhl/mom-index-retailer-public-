@@ -50,6 +50,11 @@ class PublicViewTest(unittest.TestCase):
         self.assertEqual(out["alerts"][0]["type"], "EXTREME_BULL")
         self.assertEqual(out["run_manifest"]["collection_errors"], {"tiger": "出错"})
 
+    def test_keeps_crawl_funnel(self):   # 2026-12-05：抓取总数只是数字，公开版也给
+        d = sample()
+        d["run_manifest"]["crawl_funnel"] = {"crawled": {"xhs": 3, "guba": 2, "tiger": 1, "total": 6}, "new": 4}
+        self.assertEqual(pp.public_view(d)["run_manifest"]["crawl_funnel"]["crawled"]["total"], 6)
+
     def test_refuses_if_link_left(self):
         d = sample()
         d["alerts"][0]["message"] = "见 https://guba.eastmoney.com/news,usant,1.html"

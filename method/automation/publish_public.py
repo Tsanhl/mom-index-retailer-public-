@@ -32,7 +32,7 @@ PAGE = os.path.join(ROOT, "frontend", "dashboard.html")
 DROP_KEYS = {"voices", "author", "url", "text", "title", "content"}   # 加上所有 *_quotes
 RUN_KEEP = {"run_id", "started_at", "status", "total_posts", "sector_sum", "by_source", "missing_sources",
             "guba_missing_boards", "source_modes", "age_window", "dedup_cross_day", "macro_status",
-            "alerts_fired", "alerts_enabled"}
+            "alerts_fired", "alerts_enabled", "crawl_funnel"}
 LEAK_MARKS = ("xiaohongshu.com/explore", "guba.eastmoney.com/news", "laohu8.com/post", "\"author\"", "/Users/")
 PUBLIC_NOTICE = ("公开版：只放占比和标签，不放原帖原话、用户名和链接。"
                  "下载仓库、用自己的 Chrome 登录状态跑流程，本机看板就是含原话的完整版。")

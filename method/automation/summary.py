@@ -139,6 +139,35 @@ def _both(f: Optional[Dict]) -> str:
     return out
 
 
+MIXED_NOTE = ("三项方向不一致不是算错：态度看有没有在买／卖，情绪看用词，看法看说涨／说跌，多半出自不同的帖"
+              "（例：一批人止损离场，另一批人没动作、只说长期看好）——代表散户分歧。")
+
+
+def _dir(label, up: str, down: str) -> int:
+    label = label or ""
+    return 1 if up in label else -1 if down in label else 0
+
+
+def mixed(fa: Optional[Dict]) -> bool:
+    """态度／情绪／看法的方向有正有负（2026-12-05 用户：「偏恐慌却看多？」）。"""
+    if not fa:
+        return False
+    d = [_dir(fa.get("label"), "冲进", "逃出"), _dir((fa.get("emotion") or {}).get("label"), "贪婪", "恐慌"),
+         _dir((fa.get("stance") or {}).get("label"), "看多", "看空")]
+    return 1 in d and -1 in d
+
+
+def funnel_line(m: Dict) -> str:
+    """抓取总数一行（2026-12-05 用户：抓了多少帖也给参考）。"""
+    cf = m.get("crawl_funnel") or {}
+    c, sg = cf.get("crawled") or {}, cf.get("signals") or {}
+    if not c:
+        return ""
+    return (f"抓取总数：抓回 {c.get('total', 0)} 条（小红书 {c.get('xhs', 0)}／股吧 {c.get('guba', 0)}／老虎 {c.get('tiger', 0)}）"
+            f" → 有效 {cf.get('valid', 0)} → 今天新出现 {cf.get('new', 0)}（另 {cf.get('seen_before', 0)} 条前几天已算过）"
+            f" → 有表态：态度 {sg.get('attitude', 0)}、情绪 {sg.get('emotion', 0)}、看法 {sg.get('stance', 0)} 帖")
+
+
 def build(data: Dict) -> Dict:
     """返回 {date, markdown, notify}；data 为 dashboard_data.json 内容。"""
     latest = data.get("latest") or {}
@@ -155,6 +184,8 @@ def build(data: Dict) -> Dict:
              + (f" · 其中 {m['dedup_cross_day']} 帖前几天已计、今日不重算" if m.get("dedup_cross_day") else "")
              + (f" · 只算 {m['age_window']['max_age_days']} 天内发的帖（窗口外去掉 {m['age_window'].get('dropped_total', 0)}）"
                 if (m.get("age_window") or {}).get("max_age_days") else ""))
+    if funnel_line(m):
+        L += ["", funnel_line(m)]
     L.append("")
     L.append("> **态度**＝冲进还是逃出：按帖子里的买卖用词分类（已做算 2 倍）。**情绪**＝贪婪还是恐慌：按个人帖里的情绪词（梭哈、赢麻／割肉、亏麻…）。"
              "**看法**＝看多还是看空：帖子说会涨还是会跌（不是买卖，问句不算）。"
@@ -167,6 +198,8 @@ def build(data: Dict) -> Dict:
     L.append(f"- **整体：{_both(fa)}**")
     for k in keys:
         L.append(f"- {names.get(k, k)}：{_both((sectors.get(k) or {}).get('flow'))}")
+    if mixed(fa):
+        L.append(f"- {MIXED_NOTE}")
     L.append("")
 
     # 警报（只在本机）
