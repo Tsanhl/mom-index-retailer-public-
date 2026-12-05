@@ -1,0 +1,15 @@
+{
+ "_how": "复制到 ~/.config/retail-investor-motive/notify.json 再改（在仓库外）。methods 可列多个，每个都发。链接、地址由用户自己填；密码不放这里，放环境变量（password_env）或档案（password_file）。见 method/automation.md 第 3 节。",
+ "methods": [
+  {"method": "claude"},
+  {"method": "mac"}
+ ],
+ "_other_examples": [
+  {"method": "none"},
+  {"method": "webhook", "url": "https://discord.com/api/webhooks/...", "format": "discord"},
+  {"method": "webhook", "url": "https://hooks.slack.com/services/...", "format": "slack"},
+  {"method": "webhook", "url": "https://your-n8n-or-other-endpoint", "format": "json"},
+  {"method": "email", "to": "you@example.com", "user": "you@example.com", "smtp_host": "smtp.gmail.com", "smtp_port": 465, "password_env": "MOM_SMTP_PASSWORD"},
+  {"method": "command", "argv": ["signal-cli", "-u", "+44YOURNUMBER", "send", "-m", "{title}: {text}", "+44YOURNUMBER"]}
+ ]
+}

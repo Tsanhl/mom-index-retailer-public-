@@ -1,0 +1,69 @@
+#!/bin/bash
+# 每日唯一路线的后半段（前半段＝Claude 排程任务在 Chrome 抓小红书、股吧，见 method/automation.md）：
+#   pipeline（读今日抓取档＋老虎 HTTP）→ 满 7 天跑一次搜索词周检 → 摘要＋简讯（发到用户选的地方）＋logging 记「每日运行检查」
+#   → 确保看板服务在跑。
+# 没有今日抓取档的来源会记缺来源（不补、不回退）。失败也发简讯、记 logging。
+# 用法：bash method/automation/run_daily.sh [--no-open]
+set -u
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+LOG_DIR="$ROOT/method/automation/logs"
+mkdir -p "$LOG_DIR"
+DAY="$(date +%F)"
+LOG="$LOG_DIR/$DAY.log"
+cd "$ROOT" || exit 1
+PY="python3"
+[ -x "$ROOT/.venv/bin/python3" ] && PY="$ROOT/.venv/bin/python3"
+
+fail() {  # $1 哪一步  $2 退出码
+  "$PY" method/automation/notify.py send "散户态度 $DAY：$1失败" "退出码 $2，看 method/automation/logs/$DAY.log" >> "$LOG" 2>&1
+  "$PY" method/automation/logbook.py "$DAY" "每日运行失败" "：$1退出码 $2" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/run_daily.sh" >> "$LOG" 2>&1
+  echo "===== $(date '+%F %T') run_daily $1失败（$2） =====" >> "$LOG"
+  exit "$2"
+}
+
+{
+  echo "===== $(date '+%F %T') run_daily 开始 ====="
+  for SRC in xhs guba; do
+    if [ -f "data/capture/$DAY/$SRC.json" ]; then echo "$SRC 抓取档：有"; else echo "$SRC 抓取档：没有——摘要会标缺来源"; fi
+  done
+  "$PY" pipeline.py
+  PIPE=$?
+  echo "pipeline 退出码 $PIPE"
+} >> "$LOG" 2>&1
+[ "$PIPE" -ne 0 ] && fail "pipeline " "$PIPE"
+
+# 搜索词周检（用户 2026-12-04：每周）：距上次满 7 天跑一次；只出报告、记 logging，换词要用户同意。
+LAST_REVIEW="$(ls method/automation/keyword_reviews/*.md 2>/dev/null | sort | tail -1 | xargs -n1 basename 2>/dev/null | cut -c1-10)"
+DUE=1
+if [ -n "$LAST_REVIEW" ]; then
+  AGE=$(( ( $(date +%s) - $(date -j -f %F "$LAST_REVIEW" +%s 2>/dev/null || echo 0) ) / 86400 ))
+  [ "$AGE" -lt 7 ] && DUE=0
+fi
+if [ "$DUE" -eq 1 ]; then
+  if "$PY" method/automation/keyword_review.py --log >> "$LOG" 2>&1; then WEEKLY="--weekly"
+  else
+    echo "搜索词周检失败（不影响今日结果）" >> "$LOG"; WEEKLY=""
+    "$PY" method/automation/logbook.py "$DAY" "搜索词周检失败" "：keyword_review.py 出错（今日结果照出）" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/keyword_review.py" >> "$LOG" 2>&1
+  fi
+else
+  WEEKLY=""
+fi
+
+# 摘要＋简讯＋logging「每日运行检查」（今天有周检报告时简讯会带一句）
+"$PY" method/automation/summary.py "$@" $WEEKLY >> "$LOG" 2>&1
+SUM=$?
+[ "$SUM" -ne 0 ] && fail "摘要 " "$SUM"
+
+# 公开看板（GitHub Pages，用户 2026-12-05）：导出去掉原话的数据到 docs/，只提交 docs/ 并推送。
+# 失败不影响今日结果：发简讯、logging 记一行。.env 写 PUBLIC_SITE=0 可关（publish_public.py 读）。
+if ! "$PY" method/automation/publish_public.py --push --daily >> "$LOG" 2>&1; then
+  "$PY" method/automation/notify.py send "散户态度 $DAY：公开看板推送失败" "今日结果照出，看 method/automation/logs/$DAY.log" >> "$LOG" 2>&1
+  "$PY" method/automation/logbook.py "$DAY" "公开看板推送失败" "：publish_public.py --push 出错（今日结果照出）" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/publish_public.py" >> "$LOG" 2>&1
+fi
+
+# 看板服务（127.0.0.1:8765）：没在跑就在后台启动，简讯里的看板链接才打得开。
+if ! lsof -nP -iTCP:8765 -sTCP:LISTEN >/dev/null 2>&1; then
+  nohup "$PY" frontend/server.py 8765 >> "$LOG_DIR/server.log" 2>&1 &
+  echo "看板服务已在后台启动：http://127.0.0.1:8765/dashboard.html" >> "$LOG"
+fi
+echo "===== $(date '+%F %T') run_daily 完成 =====" >> "$LOG"

@@ -1,0 +1,28 @@
+# 金钥与本机资料 — 绝不提交
+.env
+.venv/
+__pycache__/
+*.pyc
+data/raw/
+data/dashboard_data.json
+data/history.json
+data/run_manifest.json
+data/run_manifest_history.jsonl
+data/alerts_latest.json
+data/alert_state.json
+data/alert_history.jsonl
+data/macro/
+data/dedup_seen.json
+frontend/data/
+data/capture/
+method/automation/summaries/
+method/automation/logs/
+# 2026-12-04 审查：整个 data/ 都是本机运行数据（含备份），一律不入库
+data/
+.DS_Store
+# 2026-12-04 用户：logging 的实际内容留在本机，只上传写法指南；搜索词周检报告同样是本机运行输出
+logging/*
+!logging/README.md
+method/automation/keyword_reviews/
+# 2026-12-05 用户：公开看板（GitHub Pages）只放去掉原话的数据（method/automation/publish_public.py）
+!docs/data/

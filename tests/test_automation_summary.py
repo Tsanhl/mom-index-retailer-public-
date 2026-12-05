@@ -1,0 +1,125 @@
+"""每日摘要（method/automation/summary.py，2026-12-04）。"""
+import importlib.util
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("summary", ROOT / "method" / "automation" / "summary.py")
+summary = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(summary)
+
+Q = {"text": "纳指加仓了", "platform": "xiaohongshu", "stage": "did", "flags": ["big_money"], "likes": 12,
+     "url": "https://www.xiaohongshu.com/explore/1", "published_at": "1小时前"}
+FLOW = {"label": "偏冲进", "rush_share": 60.0, "counts": {"rush": 6, "flush": 4, "ask": 2},
+        "did": {"rush": 3, "flush": 2}, "last48h": {"rush": 5, "flush": 3},
+        "rush_quotes": [Q], "flush_quotes": [dict(Q, text="割肉了", platform="guba")]}
+DATA = {
+    "latest": {"date": "2026-12-04", "sectors": {
+        "nasdaq": {"flow": FLOW},
+        "ant": {}}},
+    "sectors": [{"key": "nasdaq", "name": "美股大盘"}, {"key": "ant", "name": "Anthropic"}],
+    "flow_all": FLOW,
+    "ticker_flow": [{"symbol": "TSLA", "posts": 5, "rush": 3, "flush": 1, "ask": 1, "label": "冲进", "rush_quotes": [Q]},
+                    {"symbol": "NVDA", "posts": 9, "rush": 2, "flush": 5, "ask": 2, "label": "逃出", "flush_quotes": [Q]}],
+    "keyword_yield": [{"source": "XHS", "sector": "nasdaq", "keyword": "纳指", "posts": 40, "yield_pct": 5.0}],
+    "overlap": {"posts": 3},
+    "run_manifest": {"run_id": "r1", "total_posts": 100, "by_source": {"XHS": 60, "GUBA": 40},
+                     "missing_sources": [{"sector": "ant", "source": "GUBA"}]},
+}
+
+
+class SummaryTests(unittest.TestCase):
+    def test_sections_and_order(self):
+        res = summary.build(DATA)
+        md = res["markdown"]
+        for h in ("# 散户现在的态度（今天最新）", "## 一句话", "## 1. 整体", "## 2. 各板块", "## 3. 个股", "## 4. 问题",
+                  ):
+            self.assertIn(h, md)
+        self.assertLess(md.index("| NVDA ★"), md.index("| TSLA"))   # 点名个股排前
+        self.assertIn("今天没有提到的帖：AMD、ANT", md)
+        self.assertIn("「纳指加仓了」", md)
+        self.assertIn("Anthropic 缺 GUBA", md)
+        self.assertIn("纳指 5.0%", md)
+        self.assertIn("说明：3 帖同时出现在多个板块（两边都算）", md)
+        self.assertNotIn("两边都算", res["message"])   # 说明不是问题
+        self.assertNotIn("宝妈指数", md)   # 2026-12-04 用户：宝妈指数删掉
+        self.assertEqual(res["message"].split("\n")[:3], ["散户态度 2026-12-04", "整体：偏冲进", "美股大盘：偏冲进"])
+        self.assertIn("个股：NVDA 逃出", res["message"])
+        self.assertIn("问题：Anthropic 缺 GUBA", res["message"])
+
+    def test_empty_data_does_not_crash(self):
+        res = summary.build({})
+        self.assertIn("暂无", res["markdown"])
+
+    def test_main_writes_file_quietly(self):
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "dash.json"
+            p.write_text(json.dumps(DATA, ensure_ascii=False), encoding="utf-8")
+            self.assertEqual(summary.main(["--data", str(p), "--out-dir", d, "--quiet"]), 0)
+            self.assertTrue((Path(d) / "2026-12-04.md").exists())
+            self.assertTrue((Path(d) / "2026-12-04.message.txt").read_text(encoding="utf-8").startswith("散户态度 2026-12-04"))
+
+    def test_emotion_and_alerts(self):
+        import copy
+        d = copy.deepcopy(DATA)
+        emo = {"label": "贪婪", "greed": 8, "fear": 2, "calm": 30, "greed_share": 80.0,
+               "last48h": {"greed": 5, "fear": 1}, "greed_words": [["梭哈", 4]], "fear_words": [["割肉", 2]],
+               "greed_quotes": [{"text": "尾盘梭哈了", "platform": "guba", "emo_hits": ["梭哈"]},
+                                {"text": "纳指加仓了", "platform": "xiaohongshu"}],
+               "fear_quotes": [{"text": "亏麻了", "platform": "xiaohongshu", "emo_hits": ["亏麻"]}]}
+        d["flow_all"]["emotion"] = emo
+        d["alerts"] = [{"type": "EXTREME_BULL", "message": "整体极度看多：态度冲进、情绪贪婪、看法看多"}]
+        res = summary.build(d)
+        md = res["markdown"]
+        self.assertIn("**整体：偏冲进，情绪贪婪**", md)
+        self.assertIn("**贪婪**（贪婪占 80.0%）", md)
+        self.assertIn("贪婪词 梭哈 4", md)
+        self.assertIn("😀 贪婪 「尾盘梭哈了」", md)
+        self.assertNotIn("😀 贪婪 「纳指加仓了」", md)  # 冲进原文已列过的，情绪原文不重复
+        self.assertIn("## 🔔 今日警报", md)
+        lines = res["message"].split("\n")
+        self.assertEqual(lines[1], "🔔 警报：整体极度看多：态度冲进、情绪贪婪、看法看多")   # 警报放简讯最前
+        self.assertTrue(lines[2].startswith("整体：偏冲进，情绪贪婪"))
+
+    def test_daily_log_row_once_per_day(self):
+        res = summary.build(DATA)
+        with tempfile.TemporaryDirectory() as d:
+            summary.log_daily(res, log_root=d)
+            summary.log_daily(res, "搜索词周检：不用换词", log_root=d)
+            s = (Path(d) / "2026-12-04" / "log.md").read_text(encoding="utf-8")
+        self.assertEqual(s.count("每日运行检查"), 1)
+        self.assertIn("| 12-04 | 1. 每日运行检查（run r1）：Anthropic 缺 GUBA", s)
+        self.assertIn("搜索词周检：不用换词", s)
+        self.assertIn("**未修**", s)
+
+
+if __name__ == "__main__":
+    unittest.main()
+
+
+class WeeklyNoteTest(unittest.TestCase):
+    """简讯里的搜索词周检一句（2026-12-05：整周没有小红书抓取档时不能说「建议换」或「不用换词」）。"""
+
+    def _note(self, table_rows):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "keyword_reviews").mkdir()
+            (Path(d) / "keyword_reviews" / "2026-12-05.md").write_text(
+                "| 来源 | 词／代码 | 帖 | 态度 % | 含看法 % | 判断 |\n" + table_rows, encoding="utf-8")
+            old = summary.HERE
+            summary.HERE = d
+            try:
+                return summary.weekly_note("2026-12-05")
+            finally:
+                summary.HERE = old
+
+    def test_no_xhs_capture(self):
+        note = self._note("| XHS | 美股抄底 | 0 | 0.0 | 0.0 | 小红书无抓取档，不判 |\n")
+        self.assertIn("没有抓取档", note)
+        self.assertNotIn("建议换", note)
+        self.assertNotIn("不用换词", note)
+
+    def test_counts_suggestions(self):
+        note = self._note("| XHS | 纳指 | 34 | 8.8 | 8.8 | 建议换 |\n| XHS | ANT止损 | 0 | 0.0 | 0.0 | 一周没帖 |\n")
+        self.assertIn("建议换 2 个", note)

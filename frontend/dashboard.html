@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>散户现在的态度 · Retail Investor Motive</title>
+<link rel="icon" href="data:,">
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  background: #0f172a;
+  color: #e2e8f0;
+  min-height: 100vh;
+}
+.header {
+  background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  border-bottom: 1px solid #334155;
+  padding: 20px 32px;
+  text-align: center;
+}
+.header h1 {
+  font-size: 28px;
+  background: linear-gradient(135deg, #f59e0b, #ef4444);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  margin-bottom: 4px;
+}
+.header .subtitle {
+  color: #94a3b8;
+  font-size: 14px;
+}
+.container { max-width: 1200px; margin: 0 auto; padding: 24px 16px; }
+
+/* 警报区 */
+.alerts { margin-bottom: 24px; }
+.alerts h3 { font-size: 16px; margin-bottom: 12px; }
+.alert-item {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-left: 4px solid #64748b;
+  border-radius: 8px;
+  padding: 12px 16px;
+  margin-bottom: 8px;
+  font-size: 13px;
+}
+.alert-item.critical { border-left-color: #ef4444; }
+.alert-item.high     { border-left-color: #fb923c; }
+.alert-item.medium   { border-left-color: #facc15; }
+.alert-item.info     { border-left-color: #60a5fa; }
+.alert-item .alert-type { font-weight: 700; margin-right: 8px; }
+.alert-item .alert-date { color: #64748b; font-size: 11px; float: right; }
+.alerts-none { color: #64748b; font-size: 13px; padding: 4px 0; }
+
+/* 区块（态度、个股、原声、搜索词） */
+.top-posts {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 20px;
+  margin-top: 24px;
+}
+.top-posts h3 { font-size: 16px; margin-bottom: 16px; }
+.voice-side { margin: 6px 0 14px; }
+.voice-side h4 { font-size: 13px; margin: 10px 0 6px; color: #cbd5e1; }
+.voice { display: flex; gap: 10px; padding: 7px 0; border-bottom: 1px solid #263244; font-size: 13px; }
+.voice:last-child { border-bottom: none; }
+.voice .score { min-width: 42px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.voice .score.up { color: #4ade80; } .voice .score.down { color: #f87171; }
+.voice .q { flex: 1; color: #e2e8f0; }
+.voice .q a { color: inherit; text-decoration: none; } .voice .q a:hover { text-decoration: underline; }
+.voice .m { color: #64748b; font-size: 11px; white-space: nowrap; }
+/* 运行资讯区（第 12 号） */
+.run-info {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  font-size: 13px;
+  line-height: 1.8;
+}
+.run-info h3 { font-size: 15px; margin-bottom: 8px; }
+.run-info .run-meta { color: #cbd5e1; }
+.run-info .run-meta b { color: #e2e8f0; }
+.run-info .warn {
+  margin-top: 8px;
+  background: rgba(251,146,60,0.12);
+  border: 1px solid rgba(251,146,60,0.4);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #fdba74;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.run-info .missing {
+  margin-top: 8px;
+  background: rgba(239,68,68,0.12);
+  border: 1px solid rgba(239,68,68,0.4);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: #fca5a5;
+  font-size: 12px;
+}
+.run-info .ok-note { color: #64748b; font-size: 12px; }
+
+.footer { text-align: center; padding: 32px; color: #475569; font-size: 12px; }
+
+/* 宏观对照区：与 .top-posts 同款底色边框 */
+.macro {
+  background: #1e293b;
+  border: 1px solid #334155;
+  border-radius: 12px;
+  padding: 20px;
+  margin-bottom: 24px;
+}
+.macro h3 { font-size: 16px; margin-bottom: 4px; }
+.macro .macro-date { color: #64748b; font-size: 12px; margin-bottom: 16px; }
+.macro-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.macro-item {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 12px;
+}
+.macro-item .macro-sector { font-size: 12px; color: #94a3b8; margin-bottom: 4px; }
+.macro-item .macro-name { font-size: 13px; color: #e2e8f0; margin-bottom: 6px; }
+.macro-item .macro-close { font-size: 20px; font-weight: 700; }
+.macro-item .macro-change { font-size: 12px; font-weight: 700; margin-top: 2px; }
+.macro-change.up { color: #4ade80; }
+.macro-change.down { color: #f87171; }
+.macro-change.flat { color: #94a3b8; }
+.macro-item .macro-note { font-size: 11px; color: #fbbf24; margin-top: 6px; line-height: 1.5; }
+.macro-foot { color: #64748b; font-size: 12px; margin-top: 14px; line-height: 1.6; }
+
+/* 冲进／逃出（2026-12-04） */
+.flow-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(330px, 1fr)); gap: 16px; }
+.flow-box { background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 14px; }
+.flow-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; }
+.flow-head .name { font-weight: 700; }
+.flow-tag { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 6px; }
+.flow-tag.rush { background: rgba(34,197,94,0.15); color: #4ade80; }
+.flow-tag.lean-rush { background: rgba(34,197,94,0.08); color: #86efac; }
+.flow-tag.tie { background: rgba(250,204,21,0.12); color: #facc15; }
+.flow-tag.lean-flush { background: rgba(239,68,68,0.08); color: #fca5a5; }
+.flow-tag.flush { background: rgba(239,68,68,0.15); color: #f87171; }
+.flow-tag.none { background: rgba(148,163,184,0.12); color: #94a3b8; }
+.flow-bar { height: 8px; border-radius: 4px; overflow: hidden; display: flex; background: #334155; margin: 6px 0; }
+.flow-bar .r { background: #22c55e; } .flow-bar .f { background: #ef4444; }
+.flow-nums { font-size: 12px; color: #94a3b8; line-height: 1.7; }
+.flow-nums b.r { color: #4ade80; } .flow-nums b.f { color: #f87171; }
+.flow-quotes h4 { font-size: 12px; margin: 10px 0 4px; color: #cbd5e1; }
+.flow-quotes .voice { font-size: 12px; }
+.note { color: #64748b; font-size: 11px; margin-bottom: 8px; line-height: 1.6; }
+/* 2026-12-04 用户：页面主题改为「散户现在的态度（今天最新）」——态度＋情绪在上 */
+.headline { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; }
+.headline .big { font-size: 22px; font-weight: 800; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.headline .big .flow-tag, .headline .big .emo-tag { font-size: 18px; padding: 4px 14px; }
+.headline .row { display: flex; flex-wrap: wrap; gap: 8px 18px; margin-top: 12px; font-size: 13px; color: #cbd5e1; }
+.headline .row span.k { color: #94a3b8; margin-right: 4px; }
+.emo-tag { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 6px; }
+.emo-tag.greed { background: rgba(249,115,22,0.18); color: #fb923c; }
+.emo-tag.lean-greed { background: rgba(249,115,22,0.09); color: #fdba74; }
+.emo-tag.split { background: rgba(250,204,21,0.12); color: #facc15; }
+.emo-tag.lean-fear { background: rgba(96,165,250,0.09); color: #93c5fd; }
+.emo-tag.fear { background: rgba(96,165,250,0.18); color: #60a5fa; }
+.emo-tag.none { background: rgba(148,163,184,0.12); color: #94a3b8; }
+.emo-bar { height: 8px; border-radius: 4px; overflow: hidden; display: flex; background: #334155; margin: 6px 0; }
+.emo-bar .g { background: #f97316; } .emo-bar .x { background: #3b82f6; }
+.flow-nums b.g { color: #fb923c; } .flow-nums b.x { color: #60a5fa; }
+/* 看多／看空（2026-12-04）：看法，不是买卖 */
+.st-tag { font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 6px; }
+.st-tag.bull { background: rgba(168,85,247,0.18); color: #c084fc; }
+.st-tag.lean-bull { background: rgba(168,85,247,0.09); color: #d8b4fe; }
+.st-tag.split { background: rgba(250,204,21,0.12); color: #facc15; }
+.st-tag.lean-bear { background: rgba(148,163,184,0.15); color: #cbd5e1; }
+.st-tag.bear { background: rgba(100,116,139,0.3); color: #e2e8f0; }
+.st-tag.none { background: rgba(148,163,184,0.12); color: #94a3b8; }
+.st-bar { height: 8px; border-radius: 4px; overflow: hidden; display: flex; background: #334155; margin: 6px 0; }
+.st-bar .u { background: #a855f7; } .st-bar .d { background: #64748b; }
+.flow-nums b.u { color: #c084fc; } .flow-nums b.d { color: #cbd5e1; }
+.headline .big .st-tag { font-size: 18px; padding: 4px 14px; }
+.sec-label { font-size: 12px; color: #94a3b8; margin: 10px 0 2px; display: flex; justify-content: space-between; align-items: center; }
+.more { margin-top: 28px; }
+.more > summary { cursor: pointer; font-size: 15px; font-weight: 700; color: #cbd5e1; padding: 12px 16px; background: #1e293b; border: 1px solid #334155; border-radius: 10px; list-style: none; }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before { content: '▸ '; } .more[open] > summary::before { content: '▾ '; }
+.more > .more-body { margin-top: 16px; }
+table.tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+table.tbl th, table.tbl td { padding: 6px 8px; border-bottom: 1px solid #263244; text-align: left; }
+table.tbl th { color: #94a3b8; font-weight: 600; }
+table.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* 加载状态 */
+.loading { text-align: center; padding: 60px; color: #64748b; }
+
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🧭 散户现在的态度</h1>
+  <div class="subtitle">小红书＋东方财富股吧＋老虎社区的散户真实帖 · 今天最新：在冲进还是逃出？贪婪还是恐慌？</div>
+  <div class="subtitle" id="update-time" style="margin-top:4px"></div>
+</div>
+
+<div class="container">
+  <!-- 一句话（2026-12-04）：整体与三组的态度＋情绪 -->
+  <div class="headline" id="headline"><div class="loading">加载中...</div></div>
+
+  <!-- 警报（只在本机，不发 Discord） -->
+  <div class="alerts" id="alerts"></div>
+
+  <!-- 态度＋情绪（2026-12-04）：整体＋各板块，附原文 -->
+  <div class="top-posts" id="flow" style="margin-top:0;margin-bottom:24px"><div class="loading">加载中...</div></div>
+
+  <!-- 个股态度＋情绪：组内 NVDA／AMD／ANT 等＋组外热门代码 -->
+  <div class="top-posts" id="ticker-flow"></div>
+
+  <!-- 宏观收市价对照：直接显示，不收起（2026-12-04 用户） -->
+  <div class="macro" id="macro"><div class="loading">加载中...</div></div>
+
+  <!-- 更多（收起）：原声、搜索词、运行资料（2026-12-04 用户：宏观移出直接显示） -->
+  <details class="more" id="more">
+    <summary>更多：原声、搜索词命中率、运行资料</summary>
+    <div class="more-body">
+      <div class="run-info" id="run-info"><div class="loading">加载中...</div></div>
+      <div class="top-posts" id="voices">
+        <h3>原声 · 贪婪端与恐慌端</h3>
+        <div class="loading">加载中...</div>
+      </div>
+      <div class="top-posts" id="keyword-yield"></div>
+    </div>
+  </details>
+</div>
+
+<div class="footer">
+  散户现在的态度<br>
+  <!-- 数据说明（第 12 号）：由 renderFooter 按最新记录动态填写；
+       旧 dashboard_data 无 data_notice 时显示「暂无数据说明」。 -->
+  <span id="data-notice">加载中...</span><br>
+  <span style="color:#64748b">只描述公开帖子里的散户讨论，不代表全体投资者，也不是成交、持仓或资金流数据；冲进／逃出、贪婪／恐慌按规则词分类，未经回测；不构成投资建议。</span>
+</div>
+
+<script>
+// 板块名称与颜色：真正的值由 dashboard_data.json 的 sectors（来自 config.SECTORS）覆写；
+// 这里只是读不到时的后备。
+let SECTOR_NAMES = {
+  nasdaq: '美股大盘',
+  us_semis: '美股半导体',
+  ant: 'Anthropic'
+};
+
+let SECTOR_COLORS = {
+  nasdaq: '#06b6d4',
+  us_semis: '#34d399',
+  ant: '#f472b6'
+};
+
+// 板块清单（名称、颜色、预期来源）：由 fetch 处以
+// data.sectors 填写；旧数据无此字段时由上述后备值组成。
+let SECTOR_INFO = {};
+
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function renderMacro(data) {
+  // 第 13 号：宏观收市价对照区。data.macro 缺失（旧 dashboard_data、
+  // 或当日取价全部失败）时显示「宏观数据暂无」，不报错。
+  const container = document.getElementById('macro');
+  if (!container) return;
+  const macro = data.macro;
+  if (!macro || !macro.symbols) {
+    container.innerHTML = '<h3>📈 宏观收市价对照</h3><div class="alerts-none">宏观数据暂无——下次运行 pipeline.py 取价后显示。</div>';
+    return;
+  }
+  const fmtChange = pct => {
+    if (pct === undefined || pct === null) return '<span class="macro-change flat">—</span>';
+    const cls = pct > 0 ? 'up' : (pct < 0 ? 'down' : 'flat');
+    const sign = pct > 0 ? '+' : '';
+    return `<span class="macro-change ${cls}">${sign}${pct}%</span>`;
+  };
+  const fmtClose = (v, currency) => {
+    if (v === undefined || v === null) return '—';
+    const num = Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+    return currency ? `${num} ${currency}` : num;
+  };
+  // 板块顺序＝data.sectors 的顺序（config.SECTOR_KEYS）。
+  const keys = (Array.isArray(data.sectors) && data.sectors.length)
+    ? data.sectors.map(s => s.key)
+    : Object.keys(macro.symbols);
+  const items = keys.map(key => {
+    const entry = macro.symbols[key];
+    if (!entry) return '';
+    const name = SECTOR_NAMES[key] || key;
+    const note = entry.note ? `<div class="macro-note">※ ${escapeHtml(entry.note)}</div>` : '';
+    return `<div class="macro-item">
+      <div class="macro-sector">${escapeHtml(name)}</div>
+      <div class="macro-name">${escapeHtml(entry.name || '')}（${escapeHtml(entry.symbol || '')}）</div>
+      <div class="macro-close">${escapeHtml(fmtClose(entry.close, entry.currency))}</div>
+      ${fmtChange(entry.change_pct)}
+      ${note}
+    </div>`;
+  }).join('');
+  const vix = macro.vix
+    ? `<div class="macro-item">
+      <div class="macro-sector">市场压力</div>
+      <div class="macro-name">${escapeHtml(macro.vix.name || 'VIX')}（${escapeHtml(macro.vix.symbol || '')}）</div>
+      <div class="macro-close">${escapeHtml(fmtClose(macro.vix.close, macro.vix.currency))}</div>
+      ${fmtChange(macro.vix.change_pct)}
+    </div>`
+    : '';
+  const antNote = data.ant_macro_note || macro.ant_note || '';
+  const foot = [
+    antNote ? `※ ${escapeHtml(antNote)}` : '',
+    macro.source ? `来源：${escapeHtml(macro.source === 'yahoo' ? 'Yahoo Finance 公开接口' : macro.source)}（免费公开来源，无须金钥）` : '',
+  ].filter(Boolean).join('<br>');
+  container.innerHTML = `<h3>📈 宏观收市价对照</h3>`
+    + `<div class="macro-date">交易日 ${escapeHtml(macro.date || '未知')} · 只作对照，不构成投资建议</div>`
+    + `<div class="macro-grid">${items}${vix}</div>`
+    + (foot ? `<div class="macro-foot">${foot}</div>` : '');
+}
+
+function renderRunInfo(data) {
+  // 第 12 号：运行资讯区。run_manifest 缺失时（旧 dashboard_data，
+  // 下次运行后才出现）显示「暂无运行纪录」，不报错。
+  const container = document.getElementById('run-info');
+  const m = data.run_manifest;
+  let html = '<h3>📋 最新运行</h3>';
+  if (!m) {
+    html += '<div class="run-meta">暂无运行纪录——下次运行 pipeline.py 后显示（运行日期时间、条数分拆、缺失来源）。</div>';
+  } else {
+    const when = m.started_at ? String(m.started_at).replace('T', ' ').slice(0, 19) : '未知时间';
+    const bySource = m.by_source && Object.keys(m.by_source).length
+      ? Object.entries(m.by_source).map(([k, v]) => `${k} ${v}`).join(' · ')
+      : '—';
+    html += `<div class="run-meta">运行 <b>${escapeHtml(m.run_id || '')}</b> · ${escapeHtml(when)} · 状态 ${escapeHtml(m.status || '')}<br>`
+      + `共 <b>${m.total_posts ?? '—'}</b> 帖（同帖只计一次${m.sector_sum && m.sector_sum !== m.total_posts ? '；各板块相加 ' + m.sector_sum + '，跨板块的帖两边都算' : ''}）<br>`
+      + (m.age_window && m.age_window.max_age_days ? `时间窗口：只算 ${m.age_window.max_age_days} 天内发的帖（窗口外去掉 ${m.age_window.dropped_total || 0} 帖）<br>` : '')
+      + `分来源：${escapeHtml(bySource)}${m.source_modes ? '（抓法：' + Object.entries(m.source_modes).map(([k, v]) => escapeHtml(k === 'xhs' ? '小红书' : k === 'guba' ? '股吧' : k === 'tiger' ? '老虎' : k) + ' ' + escapeHtml(v === 'chrome_capture' ? 'Chrome' : v === 'http' ? 'HTTP' : v === 'missing' ? '缺' : v)).join('、') + '）' : ''}<br>`
+      + `${m.guba_missing_boards && Object.keys(m.guba_missing_boards).length ? '股吧没抓到：' + Object.entries(m.guba_missing_boards).map(([k, v]) => escapeHtml(SECTOR_NAMES[k] || k) + ' ' + v.map(escapeHtml).join('、')).join('；') + '（多半遇身份核实）· ' : ''}${m.collection_errors && Object.keys(m.collection_errors).length ? '抓取出错：' + Object.entries(m.collection_errors).map(([k, v]) => escapeHtml(k) + ' ' + escapeHtml(String(v).slice(0, 80))).join('；') + ' · ' : ''}警报 ${m.alerts_fired ?? 0} 条（${m.alerts_enabled ? '已启用' : '未启用'}）${m.raw_file ? ' · raw：' + escapeHtml(m.raw_file) : ''}</div>`;
+    const missing = m.missing_sources || [];
+    if (missing.length) {
+      html += `<div class="missing">⚠️ 缺失来源：${missing.map(x => escapeHtml(`${x.sector} 缺 ${x.source}`)).join('；')}——该板块态度可能失真，不可与平日直接比较。</div>`;
+    }
+  }
+  container.innerHTML = html;
+}
+
+function renderFooter(data) {
+  // 页尾数据说明取自 dashboard_data.data_notice。
+  const el = document.getElementById('data-notice');
+  if (!el) return;
+  if (data.data_notice) {
+    el.textContent = data.data_notice;
+  } else {
+    el.textContent = '暂无数据说明，请先运行 pipeline.py 生成最新数据。';
+  }
+}
+
+// 公开版（GitHub Pages，publish_public.py 导出，data.public=true）：顶部说明；原声、代表原文不显示。
+function renderPublicNotice(data) {
+  if (!data.public) return;
+  const el = document.createElement('div');
+  el.className = 'note';
+  el.style.cssText = 'margin:0 0 10px;padding:8px 10px;border:1px solid #334155;border-radius:8px';
+  el.textContent = (data.public_notice || '公开版：不含原帖原话。') + (data.latest && data.latest.date ? ' 数据日期 ' + data.latest.date + '。' : '');
+  // 「怎么用」（publish_public.PUBLIC_GUIDE，与 README「一页看懂」同一份文字）
+  if (Array.isArray(data.public_guide) && data.public_guide.length) {
+    const d = document.createElement('details');
+    d.open = true;
+    d.style.cssText = 'margin-top:6px';
+    d.innerHTML = '<summary style="cursor:pointer">怎么用、怎么算</summary><ol style="margin:6px 0 0 18px;padding:0">'
+      + data.public_guide.map(g => `<li style="margin:4px 0"><b>${escapeHtml(g.title || '')}</b>：${escapeHtml(g.text || '')}</li>`).join('')
+      + '</ol>';
+    el.appendChild(d);
+  }
+  const box = document.querySelector('.container');
+  box.insertBefore(el, box.firstChild);
+}
+
+function renderVoices(data) {
+  const container = document.getElementById('voices');
+  if (data.public) { container.innerHTML = '<h3>原声 · 贪婪端与恐慌端</h3><div class="post-meta">公开版不放原帖原话和用户名；自己下载仓库跑流程，本机看板会显示。</div>'; return; }
+  const header = '<h3>原声 · 贪婪端与恐慌端</h3><div class="post-meta" style="color:#64748b;font-size:11px;margin-bottom:6px">情绪分 −100（恐慌）~ +100（贪婪），按情绪词计（规则，未经回测）；「想进场」= 帖子说想买／准备买／刚上车且情绪不为负。</div>';
+  const latest = data.latest;
+  if (!latest) { container.innerHTML = header + '<div class="loading">暂无数据</div>'; return; }
+  const row = v => {
+    const sc = v.emotion > 0 ? '+' + v.emotion : String(v.emotion);
+    const txt = escapeHtml(v.text || '');
+    const q = v.url ? `<a href="${escapeHtml(v.url)}" target="_blank" rel="noopener">「${txt}」</a>` : `「${txt}」`;
+    const meta = [v.likes ? v.likes + ' 赞' : '', v.author ? '@' + escapeHtml(v.author) : '', escapeHtml(srcMark(v.platform)), v.entry ? '想进场' : ''].filter(Boolean).join(' · ');
+    return `<div class="voice"><span class="score ${v.emotion > 0 ? 'up' : 'down'}">${sc}</span><span class="q">${q}</span><span class="m">${meta}</span></div>`;
+  };
+  const keys = Object.keys(latest.sectors || {}).filter(k => SECTOR_NAMES[k]);
+  const blocks = keys.map(k => {
+    const vs = (latest.sectors[k] || {}).voices;
+    if (!vs) return '';
+    const side = (title, list) => `<div class="voice-side"><h4>${title}</h4>${list.length ? list.map(row).join('') : '<div class="post-meta">暂无</div>'}</div>`;
+    return `<div style="margin-top:8px"><div style="font-weight:700;color:${SECTOR_COLORS[k] || '#e2e8f0'}">${escapeHtml(SECTOR_NAMES[k] || k)}</div>${side('贪婪端', vs.greed || [])}${side('恐慌端', vs.panic || [])}</div>`;
+  }).filter(Boolean);
+  container.innerHTML = header + (blocks.length ? blocks.join('') : '<div class="loading">今日暂无原声（需重跑 pipeline）</div>');
+}
+
+// 冲进／逃出（2026-12-04，用户批准）。
+// 旧 dashboard_data 无 flow 字段时各区显示「暂无」，不报错。
+const FLOW_NAMES = { news: '新闻', crypto: '加密货币', education: '教程／盘点', a_share: '只谈 A 股／港股', promo: '推广／荐股' };
+const FLAG_NAMES = { leverage: '杠杆', short_bet: '做空·方向已反转', newbie: '新手', big_money: '重仓' };
+
+function srcMark(platform) {
+  if (platform === 'xiaohongshu' || platform === 'XHS') return 'XHS';
+  if (platform === 'guba' || platform === 'GUBA') return '股吧';
+  if (platform === 'tiger' || platform === 'TIGER') return '老虎';
+  return String(platform || '').toUpperCase();
+}
+
+function flowClass(label) {
+  return { '冲进': 'rush', '偏冲进': 'lean-rush', '拉锯': 'tie', '偏逃出': 'lean-flush', '逃出': 'flush' }[label] || 'none';
+}
+
+function flowQuote(q) {
+  const txt = escapeHtml(q.text || '');
+  const inner = q.url ? `<a href="${escapeHtml(q.url)}" target="_blank" rel="noopener">「${txt}」</a>` : `「${txt}」`;
+  const meta = [
+    q.stage === 'did' ? '已做' : (q.stage === 'want' ? '想做' : ''),
+    ...(q.flags || []).map(f => FLAG_NAMES[f] || f),
+    srcMark(q.platform),
+    q.likes ? q.likes + ' 赞' : '',
+    q.reads ? q.reads + ' 阅' : '',
+    q.published_at ? escapeHtml(String(q.published_at).slice(0, 16)) : '',
+  ].filter(Boolean).join(' · ');
+  return `<div class="voice"><span class="q">${inner}</span><span class="m">${meta}</span></div>`;
+}
+
+function stClass(label) {
+  return { '看多': 'bull', '偏看多': 'lean-bull', '分歧': 'split', '偏看空': 'lean-bear', '看空': 'bear' }[label] || 'none';
+}
+// 样本不足时照样给平均（用户 2026-12-04）：「样本不足（3 帖）· 平均 冲进占 67%」
+function shareText(label, share, n, what) {
+  if (share == null) return `暂无${what}帖`;
+  if (label === '样本不足') return `样本不足（只有 ${n} 帖，原文全列在下面）· 平均：${share}%`;
+  return `${share}%${n < 10 ? `（只有 ${n} 帖，原文全列在下面）` : ''}`;
+}
+// 帖太少时标签直接写帖数（用户 2026-12-04：「平均贪婪0%」看不懂）：「帖太少（贪婪 0 : 恐慌 1）」。
+function tagLabel(label, a, b, an, bn) {
+  if (label !== '样本不足') return label || '—';
+  if (!((a || 0) + (b || 0))) return '暂无';
+  return `帖太少（${an} ${a || 0} : ${bn} ${b || 0}）`;
+}
+function stQuote(q) {
+  const txt = escapeHtml(q.text || '');
+  const body = q.url ? `<a href="${escapeHtml(q.url)}" target="_blank" rel="noopener">「${txt}」</a>` : `「${txt}」`;
+  const meta = [escapeHtml(srcMark(q.platform)), q.published_at ? escapeHtml(q.published_at) : '', (q.stance_hits || []).length ? '词：' + escapeHtml(q.stance_hits.join('、')) : ''].filter(Boolean).join(' · ');
+  return `<div class="voice"><span class="q">${body}</span><span class="m">${meta}</span></div>`;
+}
+function stanceBlock(st) {
+  if (!st) return '';
+  const u = st.bull || 0, d = st.bear || 0, tot = Math.max(u + d, 1);
+  const words = (st.words || []).length ? '常见词 ' + st.words.slice(0, 5).map(([w, n]) => `${escapeHtml(w)} ${n}`).join('、') : '';
+  const l48 = st.last48h ? `近 48 小时 <b class="u">${st.last48h.bull}</b> : <b class="d">${st.last48h.bear}</b>` : '';
+  return `<div class="sec-label"><span>看法：看多还是看空（不是买卖，只是怎么看）</span></div>
+    <div class="st-bar"><div class="u" style="width:${u / tot * 100}%"></div><div class="d" style="width:${d / tot * 100}%"></div></div>
+    <div class="flow-nums">看多 <b class="u">${u}</b> · 看空 <b class="d">${d}</b><br>${st.bull_share != null ? '看多占 ' + shareText(st.label, st.bull_share, u + d, '') : '暂无看多／看空帖'}${l48 ? '<br>' + l48 : ''}${words ? '<br>' + words : ''}</div>`;
+}
+
+function emoClass(label) {
+  return { '贪婪': 'greed', '偏贪婪': 'lean-greed', '分歧': 'split', '偏恐慌': 'lean-fear', '恐慌': 'fear' }[label] || 'none';
+}
+
+function emoQuote(q) {
+  const base = flowQuote(q);
+  const hits = (q.emo_hits || []).join('、');
+  return hits ? base.replace('<span class="m">', `<span class="m">情绪词 ${escapeHtml(hits)} · `) : base;
+}
+
+// 情绪块（2026-12-04）：只计个人帖（有买卖／在问动作，或用第一人称写）；分析帖里的「暴跌／暴涨」是在描述行情，不算。
+function emoBlock(e) {
+  if (!e) return '';
+  const g = e.greed || 0, x = e.fear || 0, tot = Math.max(g + x, 1);
+  const share = e.greed_share != null ? '贪婪占 ' + shareText(e.label, e.greed_share, g + x, '') : '暂无有情绪的个人帖';
+  const words = [
+    (e.greed_words || []).length ? '贪婪词 ' + e.greed_words.slice(0, 4).map(([w, n]) => `${escapeHtml(w)} ${n}`).join('、') : '',
+    (e.fear_words || []).length ? '恐慌词 ' + e.fear_words.slice(0, 4).map(([w, n]) => `${escapeHtml(w)} ${n}`).join('、') : '',
+  ].filter(Boolean).join('；');
+  const l48 = e.last48h ? `近 48 小时 <b class="g">${e.last48h.greed}</b> : <b class="x">${e.last48h.fear}</b>` : '';
+  return `<div class="sec-label"><span>情绪：贪婪还是恐慌</span></div>
+    <div class="emo-bar"><div class="g" style="width:${g / tot * 100}%"></div><div class="x" style="width:${x / tot * 100}%"></div></div>
+    <div class="flow-nums">贪婪 <b class="g">${g}</b> · 恐慌 <b class="x">${x}</b> · 平静 ${e.calm || 0}（个人帖 ${e.posts || 0}）<br>${share}${l48 ? '<br>' + l48 : ''}${words ? '<br>' + words : ''}</div>`;
+}
+
+function flowBox(name, color, f, opts) {
+  if (!f) return `<div class="flow-box"><div class="flow-head"><span class="name" style="color:${color}">${escapeHtml(name)}</span><span class="flow-tag none">暂无</span></div><div class="note">下次运行 pipeline.py 后显示。</div></div>`;
+  const c = f.counts || {};
+  const rush = c.rush || 0, flush = c.flush || 0;
+  const tot = Math.max(rush + flush, 1);
+  const share = f.rush_share != null ? '冲进占 ' + shareText(f.label, f.rush_share, rush + flush, '冲进／逃出') + '（已做的帖算 2 倍）' : '暂无冲进／逃出帖';
+  const ex = Object.entries(f.excluded || {}).map(([k, v]) => `${FLOW_NAMES[k] || k} ${v}`).join('、');
+  const flags = Object.entries(f.flags || {}).filter(([, v]) => v).map(([k, v]) => `${FLAG_NAMES[k] || k} ${v}`).join('、');
+  const src = Object.entries(f.by_source || {}).map(([k, v]) => `${srcMark(k)} ${v.rush}:${v.flush}`).join(' · ');
+  const last = f.last48h ? `近 48 小时 <b class="r">${f.last48h.rush}</b> : <b class="f">${f.last48h.flush}</b>` : '';
+  const n = f.small ? 10 : ((opts && opts.quotes) || 5);
+  const qs = (title, list) => list && list.length ? `<h4>${title}</h4>${list.slice(0, n).map(flowQuote).join('')}` : '';
+  const e = f.emotion;
+  const shown = new Set([...(f.rush_quotes || []).slice(0, n), ...(f.flush_quotes || []).slice(0, n)].map(q => (q.text || '').trim()));
+  const nE = e && e.small ? 10 : Math.max(2, Math.floor(n / 2));
+  const st = f.stance;
+  const nS = st && st.small ? 10 : Math.max(2, Math.floor(n / 2));
+  const sqs = (title, list) => { const l = (list || []).slice(0, nS); return l.length ? `<h4>${title}</h4>${l.map(stQuote).join('')}` : ''; };
+  const eqs = (title, list) => {
+    const l = (list || []).filter(q => !shown.has((q.text || '').trim())).slice(0, nE);
+    return l.length ? `<h4>${title}</h4>${l.map(emoQuote).join('')}` : '';
+  };
+  return `<div class="flow-box">
+    <div class="flow-head"><span class="name" style="color:${color}">${escapeHtml(name)}</span><span><span class="flow-tag ${flowClass(f.label)}">态度${escapeHtml(tagLabel(f.label, rush, flush, '冲进', '逃出'))}</span>${e ? ` <span class="emo-tag ${emoClass(e.label)}">情绪${escapeHtml(tagLabel(e.label, e.greed, e.fear, '贪婪', '恐慌'))}</span>` : ''}${st ? ` <span class="st-tag ${stClass(st.label)}">看法${escapeHtml(tagLabel(st.label, st.bull, st.bear, '看多', '看空'))}</span>` : ''}</span></div>
+    <div class="sec-label"><span>态度：冲进还是逃出</span></div>
+    <div class="flow-bar"><div class="r" style="width:${rush / tot * 100}%"></div><div class="f" style="width:${flush / tot * 100}%"></div></div>
+    <div class="flow-nums">冲进 <b class="r">${rush}</b>（已做 ${(f.did || {}).rush || 0}）· 逃出 <b class="f">${flush}</b>（已做 ${(f.did || {}).flush || 0}）· 在问 ${c.ask || 0} · 两边都有 ${c.mixed || 0}<br>
+      ${share}${last ? '<br>' + last : ''}${src ? '<br>分来源（冲:逃）' + escapeHtml(src) : ''}
+      ${flags ? '<br>带杠杆／重仓等：' + escapeHtml(flags) : ''}
+      ${ex ? '<br><span style="color:#64748b">已剔除：' + escapeHtml(ex) + '</span>' : ''}</div>
+    ${emoBlock(e)}
+    ${stanceBlock(st)}
+    <div class="flow-quotes">${qs('🟢 冲进原文', f.rush_quotes)}${qs('🔴 逃出原文', f.flush_quotes)}${e ? eqs('😀 贪婪原文', e.greed_quotes) + eqs('😨 恐慌原文', e.fear_quotes) : ''}${st ? sqs('📈 看多原文', st.bull_quotes) + sqs('📉 看空原文', st.bear_quotes) : ''}${opts && opts.ask ? qs('❓ 在问能不能买', f.ask_quotes) : ''}</div>
+  </div>`;
+}
+
+function renderFlow(data) {
+  const el = document.getElementById('flow');
+  if (!el) return;
+  const latest = data.latest;
+  const header = '<h3>🏃 散户态度、情绪、看法（整体＋各板块）</h3><div class="note"><b>态度</b>：帖子里「买了／加仓／抄底」对「割肉／清仓／跑了」，已做的帖算 2 倍、想做的算 1 倍。<b>情绪</b>：个人帖里的贪婪词（梭哈、赢麻…）对恐慌词（割肉、亏麻…）。<b>看法</b>：帖子说会涨还是会跌（「继续新高」「拉爆空头」对「泡沫」「还要跌」），不是买卖；问句不算。新闻、加密货币、教程、只谈 A 股／港股的帖不算；规则词未经回测。不足 5 帖标「样本不足」但照给平均；不足 10 帖原文全列。原文先新后旧。</div>';
+  if (!latest) { el.innerHTML = header + '<div class="alerts-none">暂无数据</div>'; return; }
+  const keys = Object.keys(latest.sectors || {}).filter(k => !Object.keys(SECTOR_INFO).length || SECTOR_INFO[k]);
+  const boxes = [];
+  if (data.flow_all) boxes.push(flowBox('整体（同帖只计一次）', '#e2e8f0', data.flow_all, { quotes: 8 }));
+  keys.forEach(k => boxes.push(flowBox(SECTOR_NAMES[k] || k, SECTOR_COLORS[k] || '#e2e8f0', (latest.sectors[k] || {}).flow, { quotes: 6, ask: true })));
+  const ov = data.overlap;
+  const ovNote = ov && ov.posts
+    ? `<div class="note" style="margin-top:10px">⚠️ 有 ${ov.posts} 条帖同时出现在多个板块（${Object.entries(ov.pairs || {}).map(([k, v]) => escapeHtml(k.split('+').map(x => SECTOR_NAMES[x] || x).join('＋')) + ' ' + v).join('；')}）——两边都算。整体只计一次。</div>`
+    : '';
+  el.innerHTML = header + `<div class="flow-grid">${boxes.join('')}</div>` + ovNote;
+}
+
+function renderHeadline(data) {
+  const el = document.getElementById('headline');
+  if (!el) return;
+  const fa = data.flow_all, latest = data.latest || {};
+  if (!fa) { el.innerHTML = '<div class="alerts-none">暂无数据——下次运行 pipeline.py 后显示。</div>'; return; }
+  const tags = f => {
+    if (!f) return '<span class="flow-tag none">暂无</span>';
+    const e = f.emotion, st = f.stance;
+    const c = f.counts || {};
+    return `<span class="flow-tag ${flowClass(f.label)}">态度${escapeHtml(tagLabel(f.label, c.rush, c.flush, '冲进', '逃出'))}</span>`
+      + (e ? ` <span class="emo-tag ${emoClass(e.label)}">情绪${escapeHtml(tagLabel(e.label, e.greed, e.fear, '贪婪', '恐慌'))}</span>` : '')
+      + (st ? ` <span class="st-tag ${stClass(st.label)}">看法${escapeHtml(tagLabel(st.label, st.bull, st.bear, '看多', '看空'))}</span>` : '');
+  };
+  const c = fa.counts || {}, e = fa.emotion || {}, sa = fa.stance || {};
+  const keys = Object.keys(latest.sectors || {}).filter(k => !Object.keys(SECTOR_INFO).length || SECTOR_INFO[k]);
+  el.innerHTML = `<div class="note" style="margin-bottom:6px">今天散户整体（小红书＋股吧＋老虎社区，只算 ${data.run_manifest?.age_window?.max_age_days || 7} 天内的帖，同帖只计一次）</div>
+    <div class="big">${tags(fa)}</div>
+    <div class="row"><span><span class="k">态度</span>冲进 <b style="color:#4ade80">${c.rush || 0}</b> : 逃出 <b style="color:#f87171">${c.flush || 0}</b>${fa.rush_share != null ? `（冲进占 ${fa.rush_share}%）` : ''} · 在问 ${c.ask || 0}</span>
+      <span><span class="k">情绪</span>贪婪 <b style="color:#fb923c">${e.greed || 0}</b> : 恐慌 <b style="color:#60a5fa">${e.fear || 0}</b>${e.greed_share != null ? `（贪婪占 ${e.greed_share}%）` : ''}</span>
+      <span><span class="k">看法</span>看多 <b style="color:#c084fc">${sa.bull || 0}</b> : 看空 <b style="color:#cbd5e1">${sa.bear || 0}</b>${sa.bull_share != null ? `（看多占 ${sa.bull_share}%）` : ''}</span>
+      ${fa.last48h ? `<span><span class="k">近 48 小时</span>冲 ${fa.last48h.rush} : 逃 ${fa.last48h.flush}</span>` : ''}</div>
+    <div class="row">${keys.map(k => `<span><span class="k" style="color:${SECTOR_COLORS[k] || '#94a3b8'}">${escapeHtml(SECTOR_NAMES[k] || k)}</span>${tags((latest.sectors[k] || {}).flow)}</span>`).join('')}</div>
+    `;
+}
+
+function renderTickerFlow(data) {
+  const el = document.getElementById('ticker-flow');
+  if (!el) return;
+  const list = data.ticker_flow || [];
+  const header = '<h3>🎯 个股：态度、情绪、看法</h3><div class="note">帖中提到该代码即计（股吧帖另计所在的吧），一帖只计一次。★ = 组内代码，有 1 帖就列（不足 5 帖标「样本不足」但给平均）；组外热门代码至少 3 帖才列。</div>';
+  if (!list.length) { el.innerHTML = header + '<div class="alerts-none">暂无——下次运行 pipeline.py 后显示。</div>'; return; }
+  const inGroup = new Set();
+  Object.values(SECTOR_INFO).forEach(s => (s.symbols || []).forEach(x => inGroup.add(String(x).replace('^', ''))));
+  const pub = !!data.public;
+  const rows = list.map(t => {
+    const q = (t.rush_quotes || [])[0] || (t.flush_quotes || [])[0];
+    return `<tr><td><b>${escapeHtml(t.symbol)}</b>${inGroup.has(t.symbol) ? ' ★' : ''}</td>
+      <td class="num">${t.posts}</td><td class="num" style="color:#4ade80">${t.rush}</td><td class="num" style="color:#f87171">${t.flush}</td><td class="num">${t.ask}</td>
+      <td><span class="flow-tag ${flowClass(t.label)}">${escapeHtml(tagLabel(t.label, t.rush, t.flush, '冲进', '逃出'))}</span></td>
+      <td><span class="emo-tag ${emoClass((t.emotion || {}).label)}">${escapeHtml(tagLabel((t.emotion || {}).label, (t.emotion || {}).greed, (t.emotion || {}).fear, '贪婪', '恐慌'))}</span></td>
+      <td><span class="st-tag ${stClass((t.stance || {}).label)}">${escapeHtml(tagLabel((t.stance || {}).label, (t.stance || {}).bull, (t.stance || {}).bear, '看多', '看空'))}</span></td>
+      ${pub ? '' : `<td style="color:#94a3b8">${q ? (q.url ? `<a style="color:inherit" href="${escapeHtml(q.url)}" target="_blank" rel="noopener">「${escapeHtml(q.text)}」</a>` : '「' + escapeHtml(q.text) + '」') : ''}</td>`}</tr>`;
+  }).join('');
+  el.innerHTML = header + `<table class="tbl"><tr><th>代码</th><th class="num">帖</th><th class="num">冲进</th><th class="num">逃出</th><th class="num">在问</th><th>态度</th><th>情绪</th><th>看法</th>${pub ? '' : '<th>代表原文</th>'}</tr>${rows}</table>`;
+}
+
+function renderKeywordYield(data) {
+  const el = document.getElementById('keyword-yield');
+  if (!el) return;
+  const list = data.keyword_yield || [];
+  const header = '<h3>🔎 搜索词命中率</h3><div class="note">命中率 = 搜回的帖中，个人在冲进／逃出／问能不能买的比例；「含看法」再加上只说看多／看空的帖。命中率长期偏低的词可换掉（改词前先问用户）。</div>';
+  if (!list.length) { el.innerHTML = header + '<div class="alerts-none">暂无——下次运行 pipeline.py 后显示。</div>'; return; }
+  const rows = list.map(k => `<tr><td>${escapeHtml(srcMark(k.source))}</td><td>${escapeHtml(SECTOR_NAMES[k.sector] || k.sector)}</td><td>${escapeHtml(k.keyword)}${k.current === false ? ' <span style="color:#64748b">（旧词）</span>' : ''}</td>
+    <td class="num">${k.posts}</td><td class="num" style="color:#4ade80">${k.rush}</td><td class="num" style="color:#f87171">${k.flush}</td><td class="num">${k.ask}</td><td class="num" style="color:#c084fc">${k.stance ?? '—'}</td><td class="num" style="color:#64748b">${k.excluded}</td>
+    <td class="num" style="color:${k.yield_pct >= 30 ? '#4ade80' : (k.yield_pct >= 15 ? '#facc15' : '#f87171')}">${k.yield_pct}%</td><td class="num" style="color:#94a3b8">${k.stance_yield_pct != null ? k.stance_yield_pct + '%' : '—'}</td></tr>`).join('');
+  el.innerHTML = header + `<table class="tbl"><tr><th>来源</th><th>板块</th><th>搜索词／吧</th><th class="num">帖</th><th class="num">冲进</th><th class="num">逃出</th><th class="num">在问</th><th class="num">只有看法</th><th class="num">剔除</th><th class="num">命中率</th><th class="num">含看法</th></tr>${rows}</table>`;
+}
+
+function renderAlerts(data) {
+  const container = document.getElementById('alerts');
+  const list = data.alerts || [];
+  if (!list.length) {
+    container.innerHTML = '<h3>🔔 今日警报</h3><div class="alerts-none">今日暂无警报（只报极度看多／极度看空：态度、情绪、看法三项都是最强一级、没有冲突）</div>';
+    return;
+  }
+  container.innerHTML = '<h3>🔔 今日警报</h3>' + list.map(a => `
+  <div class="alert-item ${a.severity}">
+    <span class="alert-date">${a.date}</span>
+    <span class="alert-type">${a.type === 'EXTREME_BULL' ? '🟢 极度看多' : a.type === 'EXTREME_BEAR' ? '🔴 极度看空' : escapeHtml(a.type || '')}</span>${escapeHtml(a.message)}
+  </div>`).join('');
+}
+
+// 加载数据：相对路径 'data/dashboard_data.json' 自 /dashboard.html 解析为
+// /data/dashboard_data.json，server.py 的 translate_path 将其映射到项目 data/。
+// 刻意不改绝对路径 /data/：相对路径在子路径部署下仍成立，且与 server.py 一致。
+fetch('data/dashboard_data.json')
+  .then(r => r.json())
+  .then(data => {
+    // 板块清单由 config 经 pipeline 带出（data.sectors）。
+    if (Array.isArray(data.sectors) && data.sectors.length) {
+      const names = {}, colors = {}, info = {};
+      data.sectors.forEach(s => {
+        names[s.key] = s.name;
+        colors[s.key] = s.color;
+        info[s.key] = s;
+      });
+      SECTOR_NAMES = names;
+      SECTOR_COLORS = colors;
+      SECTOR_INFO = info;
+    }
+    renderPublicNotice(data);
+    renderHeadline(data);
+    renderRunInfo(data);
+    renderAlerts(data);
+    renderMacro(data);
+    renderFlow(data);
+    renderTickerFlow(data);
+    renderVoices(data);
+    renderKeywordYield(data);
+    renderFooter(data);
+  })
+  .catch(err => {
+    document.getElementById('headline').innerHTML =
+      `<div class="loading">⚠️ 数据加载失败: ${escapeHtml(err.message)}<br>请先运行 pipeline.py 生成数据</div>`;
+    const macroEl = document.getElementById('macro');
+    if (macroEl) macroEl.innerHTML = '<h3>📈 宏观收市价对照</h3><div class="alerts-none">宏观数据暂无——数据加载失败，请先运行 pipeline.py 生成数据。</div>';
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "mom-dashboard",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "frontend/server.py",
+        "8765"
+      ],
+      "port": 8765
+    },
+    {
+      "name": "public-site-preview",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8777",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "docs"
+      ],
+      "port": 8777
+    }
+  ]
+}
