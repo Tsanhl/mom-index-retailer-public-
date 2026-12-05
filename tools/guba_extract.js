@@ -10,7 +10,7 @@
  *      运行：await (new Function(sessionStorage.momgubafn))()(PLAN, 4000)
  *      同源 fetch 各吧各页，页与页之间等 4–5.5 秒；遇身份核实立即停，回传 {verify:true, at}；
  *      某页的帖全部超过 7 天就跳过该吧余下的页。行累积在 sessionStorage.momguba（同一分页可分几次跑，
- *      按 吧＋页 去重）。
+ *      按 吧＋页 去重；换日自动清空，隔天重用分页不会送出昨天的行。每天仍建议开新分页）。
  *      Claude in Chrome 的 javascript 工具约 45 秒逾时：一次给 ≤8 页（例：先大盘＋NVDA／AMD，再 SOXX／SMH／ANT）；
  *      若逾时，函数仍在页内跑完——等约 20 秒后读 sessionStorage.momguba 的「吧#页」计数确认，不要重跑（2026-12-05）。
  *   4. 交接（与小红书相同）：
@@ -29,6 +29,9 @@ return (async (PLAN, waitMs) => {
   const wait = waitMs || 4000;
   const cutoff = Date.now() - 7 * 864e5;
   const re = /var\s+article_list\s*=\s*(\{[\s\S]*?\})\s*;\s*var\s/;
+  // 2026-12-05 审查：隔天重用分页时，昨天的「吧#页」会被当成已抓而跳过 → 换日就清空（本机日期）。
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  if (sessionStorage.momgubaday !== today) { sessionStorage.momguba = '[]'; sessionStorage.momgubaday = today; }
   const A = JSON.parse(sessionStorage.momguba || '[]');
   const have = new Set(A.map(r => r.keyword + '#' + r.page));
   const log = [];

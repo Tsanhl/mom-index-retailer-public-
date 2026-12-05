@@ -39,8 +39,8 @@ from analyzer.rule_analyzer import (
 )
 from analyzer.report import dashboard_base, voices
 from collectors.retention import cleanup_old_data, filter_by_age
-from config import (COLLECTION_ORDER, DATA_KEEP_DAYS, DEDUP_TTL_DAYS, EXPECTED_SOURCES, POST_MAX_AGE_DAYS, SECTOR_KEYS,
-                    SECTOR_NAMES)
+from config import (COLLECTION_ORDER, DATA_KEEP_DAYS, DEDUP_TTL_DAYS, EXPECTED_SOURCES, POST_MAX_AGE_DAYS, SEARCH_KEYWORDS,
+                    SECTOR_KEYS, SECTOR_NAMES, SECTORS, XHS_BAD_KEYWORDS)
 from analyzer.flow import aggregate_flow, keyword_yield, overlap as post_overlap, ticker_flow, unique_results
 import alerts
 
@@ -139,6 +139,8 @@ def _manifest_summary(manifest):
         "keyword_yield": manifest.get("keyword_yield", {}),
         "overlap": manifest.get("overlap", {}),
         "crawl_funnel": manifest.get("crawl_funnel", {}),   # 2026-12-05：抓回／有效／新帖／有表态
+        "xhs_missing_keywords": manifest.get("xhs_missing_keywords", {}),   # 小红书中途停：没抓到的搜索词
+        "tiger_stats": manifest.get("tiger_stats", {}),
     }
 
 
@@ -250,6 +252,16 @@ def run_pipeline():
                       f"無正文 {_xhs_stats.get('dropped_empty', 0)}、日內重複 {_xhs_stats.get('deduped', 0)}、"
                       f"未知板塊 {_xhs_stats.get('dropped_unknown_sector', 0)}、停用词 {_xhs_stats.get('dropped_bad_keyword', 0)}）")
                 _warn_capture(manifest, "xhs", _xhs_stats)
+                # 2026-12-05 审查：小红书中途停（多半滑块）时，有抓到的组里没抓到的搜索词要列出来（整组没抓到另记缺来源）。
+                _have = {}
+                for _s, _ps in xhs_data.items():
+                    for _p in _ps:
+                        _have.setdefault(_s, set()).update([_p.get("keyword")] + list(_p.get("found_keywords") or []))
+                _miss = {_s: [_k for _k in _ks if _k not in XHS_BAD_KEYWORDS and _k not in _have[_s]]
+                         for _s, _ks in SEARCH_KEYWORDS["xiaohongshu"].items() if _s in _have}
+                manifest["xhs_missing_keywords"] = {_s: _v for _s, _v in _miss.items() if _v}
+                for _s, _v in manifest["xhs_missing_keywords"].items():
+                    print(f"  ⚠️ 小红书-{SECTOR_NAMES.get(_s, _s)} {len(_v)} 个搜索词没有帖（没抓到或一周内没帖）：{'、'.join(_v)}")
             else:
                 xhs_data = {}
                 print("  ⚠️ 今日無小紅書 Chrome 抓取檔（data/capture/<日>/xhs.json），小紅書缺來源")
@@ -296,6 +308,14 @@ def run_pipeline():
                 manifest["tiger_stats"] = dict(TIGER_LAST_STATS)
                 _crawled["tiger"] = sum(v.get("seen", 0) for v in TIGER_LAST_STATS.values())
                 manifest["source_modes"]["tiger"] = "http"
+                # 2026-12-05 审查：每个代码各自接住错误，整个老虎连不上也不会抛错 → 这里数错误，记进 collection_errors。
+                _t_err = sum(v.get("errors", 0) for v in TIGER_LAST_STATS.values())
+                _t_all = sum(len(v.get("symbols", [])) for v in SECTORS.values())
+                if _t_err:
+                    manifest["collection_errors"]["tiger"] = f"{_t_err}/{_t_all} 个代码取不到（老虎社区连不上或改版）"
+                    if _t_err >= _t_all:
+                        manifest["source_modes"]["tiger"] = "missing"
+                    print(f"  ⚠️ 老虎社区 {_t_err}/{_t_all} 个代码取不到")
             except Exception as e:
                 manifest["collection_errors"]["tiger"] = str(e)
                 print(f"  老虎社区采集跳过: {e}")
@@ -387,7 +407,8 @@ def run_pipeline():
         _unique = unique_results(analysis_results)
         _all_flow = aggregate_flow(_unique, quotes=8)
         sector_views = {}
-        # 2026-12-05 用户：「抓了多少帖」也给参考。抓回 → 有效（去空帖、重复、新闻、窗口外）→ 今天新帖 → 有表态。
+        # 2026-12-05 用户：「抓了多少帖」也给参考。抓回 → 有效（去空帖、重复、股吧资讯、窗口外）→ 今天新帖 → 有表态。
+        # 小红书／老虎的新闻、教程、推广在分析时才剔除（算在「新帖」里、不算「有表态」）。
         _c, _e, _st = _all_flow["counts"], _all_flow["emotion"], _all_flow["stance"]
         manifest["crawl_funnel"] = {
             "crawled": {**_crawled, "total": sum(_crawled.values())},

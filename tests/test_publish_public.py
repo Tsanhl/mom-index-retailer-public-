@@ -90,13 +90,13 @@ class GuideTest(unittest.TestCase):
 
 class OwnerRepoTest(unittest.TestCase):
     def test_owner_repo_only(self):
-        for url in ("https://github.com/Tsanhl/retail-investor-mom-index-.git",
-                    "git@github.com:Tsanhl/retail-investor-mom-index-.git",
-                    "https://github.com/tsanhl/retail-investor-mom-index-"):
+        for url in ("https://github.com/Tsanhl/mom-private-.git",
+                    "git@github.com:Tsanhl/mom-private-.git",
+                    "https://github.com/tsanhl/mom-private-"):
             self.assertTrue(pp.is_owner_repo(url), url)
-        for url in ("https://github.com/someone/retail-investor-mom-index-.git",
-                    "https://github.com/xtsanhl/retail-investor-mom-index-.git",
-                    "https://github.com/Tsanhl/retail-investor-mom-index-fork.git", ""):
+        for url in ("https://github.com/someone/mom-private-.git",
+                    "https://github.com/xtsanhl/mom-private-.git",
+                    "https://github.com/Tsanhl/mom-private-fork.git", ""):
             self.assertFalse(pp.is_owner_repo(url), url)
 
     def test_daily_skips_in_someone_elses_copy(self):

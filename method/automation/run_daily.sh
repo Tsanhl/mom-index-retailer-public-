@@ -1,7 +1,8 @@
 #!/bin/bash
 # 每日唯一路线的后半段（前半段＝Claude 排程任务在 Chrome 抓小红书、股吧，见 method/automation.md）：
-#   pipeline（读今日抓取档＋老虎 HTTP）→ 满 7 天跑一次搜索词周检 → 摘要＋简讯（发到用户选的地方）＋logging 记「每日运行检查」
-#   → 确保看板服务在跑。
+#   pipeline（读今日抓取档＋老虎 HTTP）→ 满 7 天跑一次搜索词周检 →（本机有回测资料夹时）回测记录／周报
+#   → 公开看板导出（只在原仓库）→ 摘要＋简讯（发到用户选的地方）＋logging 记「每日运行检查」→ 确保看板服务在跑。
+# 非致命失败写进简讯「问题」；最后一行印到 stdout 给排程任务看。
 # 没有今日抓取档的来源会记缺来源（不补、不回退）。失败也发简讯、记 logging。
 # 用法：bash method/automation/run_daily.sh [--no-open]
 set -u
@@ -18,6 +19,7 @@ fail() {  # $1 哪一步  $2 退出码
   "$PY" method/automation/notify.py send "散户态度 $DAY：$1失败" "退出码 $2，看 method/automation/logs/$DAY.log" >> "$LOG" 2>&1
   "$PY" method/automation/logbook.py "$DAY" "每日运行失败" "：$1退出码 $2" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/run_daily.sh" >> "$LOG" 2>&1
   echo "===== $(date '+%F %T') run_daily $1失败（$2） =====" >> "$LOG"
+  echo "run_daily 失败 $DAY：$1退出码 $2；看 method/automation/logs/$DAY.log，已记 logging/$DAY/log.md"
   exit "$2"
 }
 
@@ -32,6 +34,10 @@ fail() {  # $1 哪一步  $2 退出码
 } >> "$LOG" 2>&1
 [ "$PIPE" -ne 0 ] && fail "pipeline " "$PIPE"
 
+# 非致命的失败（周检、回测、公开推送）收进 PROBLEMS，交给摘要写进「问题」和 logging，排程任务才看得到（2026-12-05 审查）。
+PROBLEMS=()
+SUM_ARGS=()
+
 # 搜索词周检（用户 2026-12-04：每周）：距上次满 7 天跑一次；只出报告、记 logging，换词要用户同意。
 LAST_REVIEW="$(ls method/automation/keyword_reviews/*.md 2>/dev/null | sort | tail -1 | xargs -n1 basename 2>/dev/null | cut -c1-10)"
 DUE=1
@@ -40,26 +46,40 @@ if [ -n "$LAST_REVIEW" ]; then
   [ "$AGE" -lt 7 ] && DUE=0
 fi
 if [ "$DUE" -eq 1 ]; then
-  if "$PY" method/automation/keyword_review.py --log >> "$LOG" 2>&1; then WEEKLY="--weekly"
+  if "$PY" method/automation/keyword_review.py --log >> "$LOG" 2>&1; then SUM_ARGS+=(--weekly)
   else
-    echo "搜索词周检失败（不影响今日结果）" >> "$LOG"; WEEKLY=""
+    echo "搜索词周检失败（不影响今日结果）" >> "$LOG"
+    PROBLEMS+=("搜索词周检失败（keyword_review.py，看 method/automation/logs/$DAY.log）")
     "$PY" method/automation/logbook.py "$DAY" "搜索词周检失败" "：keyword_review.py 出错（今日结果照出）" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/keyword_review.py" >> "$LOG" 2>&1
   fi
-else
-  WEEKLY=""
+elif [ -f "method/automation/keyword_reviews/$DAY.md" ]; then
+  SUM_ARGS+=(--weekly)   # 同日重跑：今天已有周检报告，简讯照带那一句
 fi
 
-# 摘要＋简讯＋logging「每日运行检查」（今天有周检报告时简讯会带一句）
-"$PY" method/automation/summary.py "$@" $WEEKLY >> "$LOG" 2>&1
-SUM=$?
-[ "$SUM" -ne 0 ] && fail "摘要 " "$SUM"
+# 回测记录（私有，只在本机；公开版没有这个资料夹）：每天记下态度／情绪／看法＋收市，每周比对实际涨跌。
+BT="method/backtest recording/backtest.py"
+if [ -f "$BT" ]; then
+  if ! "$PY" "$BT" record >> "$LOG" 2>&1; then
+    PROBLEMS+=("回测记录失败（看 method/automation/logs/$DAY.log）")
+  fi
+  if ! "$PY" "$BT" weekly --if-due >> "$LOG" 2>&1; then
+    PROBLEMS+=("回测周报失败（看 method/automation/logs/$DAY.log）")
+  fi
+  [ -f "method/backtest recording/weekly/$DAY.note.txt" ] && SUM_ARGS+=(--note "method/backtest recording/weekly/$DAY.note.txt")
+fi
 
-# 公开看板（GitHub Pages，用户 2026-12-05）：导出去掉原话的数据到 docs/，只提交 docs/ 并推送。
-# 失败不影响今日结果：发简讯、logging 记一行。.env 写 PUBLIC_SITE=0 可关（publish_public.py 读）。
+# 公开看板（GitHub Pages，用户 2026-12-05）：导出去掉原话的数据到 docs/，只提交 docs/ 并推送（只在原仓库）。
+# 失败不影响今日结果：写进今天简讯的「问题」、logging 记一行。.env 写 PUBLIC_SITE=0 可关（publish_public.py 读）。
 if ! "$PY" method/automation/publish_public.py --push --daily >> "$LOG" 2>&1; then
-  "$PY" method/automation/notify.py send "散户态度 $DAY：公开看板推送失败" "今日结果照出，看 method/automation/logs/$DAY.log" >> "$LOG" 2>&1
+  PROBLEMS+=("公开看板推送失败（今日结果照出，看 method/automation/logs/$DAY.log）")
   "$PY" method/automation/logbook.py "$DAY" "公开看板推送失败" "：publish_public.py --push 出错（今日结果照出）" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/publish_public.py" >> "$LOG" 2>&1
 fi
+
+# 摘要＋简讯＋logging「每日运行检查」（今天有周检报告／回测周报时简讯会带一句）
+for P in ${PROBLEMS[@]+"${PROBLEMS[@]}"}; do SUM_ARGS+=(--problem "$P"); done
+"$PY" method/automation/summary.py "$@" ${SUM_ARGS[@]+"${SUM_ARGS[@]}"} >> "$LOG" 2>&1
+SUM=$?
+[ "$SUM" -ne 0 ] && fail "摘要 " "$SUM"
 
 # 看板服务（127.0.0.1:8765）：没在跑就在后台启动，简讯里的看板链接才打得开。
 if ! lsof -nP -iTCP:8765 -sTCP:LISTEN >/dev/null 2>&1; then
@@ -67,3 +87,6 @@ if ! lsof -nP -iTCP:8765 -sTCP:LISTEN >/dev/null 2>&1; then
   echo "看板服务已在后台启动：http://127.0.0.1:8765/dashboard.html" >> "$LOG"
 fi
 echo "===== $(date '+%F %T') run_daily 完成 =====" >> "$LOG"
+# 给排程任务看的结果（其余输出都在 log 档）：非致命问题几项、简讯在哪、logging 在哪。
+echo "run_daily 完成 $DAY：非致命问题 ${#PROBLEMS[@]} 项；简讯 method/automation/summaries/$DAY.message.txt；问题与修复记 logging/$DAY/log.md"
+for P in ${PROBLEMS[@]+"${PROBLEMS[@]}"}; do echo "  - $P"; done

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """发布到公开仓库（用户 2026-12-05：两个仓库分开；以后的更新全部先进私有仓库，公开仓库要用户说才更新）。
 
-  私有仓库 origin ＝ github.com/Tsanhl/retail-investor-mom-index-（完整项目；每日运行、所有提交都推这里）
+  私有仓库 origin ＝ github.com/Tsanhl/mom-private-（完整项目；每日运行、所有提交都推这里）
   公开仓库        ＝ github.com/Tsanhl/mom-index-retailer-public-（独立历史、noreply 作者；只在用户说「发布公开」时推）
 
 做法：取私有仓库 HEAD 已提交的档案（不含未提交的改动），去掉 EXCLUDE（本机资料、logging 内容等），
@@ -29,8 +29,9 @@ AUTHOR_NAME, AUTHOR_EMAIL = "Tsanhl", "Tsanhl@users.noreply.github.com"
 
 # 不进公开仓库：本机运行资料、logging 内容（只留写法指南）、摘要、周检报告、运行输出、密钥档。
 EXCLUDE_PREFIX = ("data/", "logging/", "method/automation/summaries/", "method/automation/logs/",
-                  "method/automation/keyword_reviews/")
-EXCLUDE_EXACT = {".env"}
+                  "method/automation/keyword_reviews/",
+                  "method/backtest recording/")   # 2026-12-05 用户：回测记录只给私有
+EXCLUDE_EXACT = {".env", "tests/test_backtest_recording.py"}
 KEEP_EXACT = {"logging/README.md"}
 # 公开看板数据里不能出现的东西（与 publish_public.LEAK_MARKS 同义）。
 DATA_LEAK_MARKS = ("xiaohongshu.com/explore", "guba.eastmoney.com/news", "laohu8.com/post", "\"author\"",

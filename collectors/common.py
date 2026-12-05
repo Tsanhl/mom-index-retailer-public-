@@ -282,7 +282,7 @@ def dedupe_posts_cross_day(posts: List[Dict], seen: Dict, today=None,
                            ttl_days: int = None) -> (List[Dict], Dict):
     """跨日去重：濾掉 seen 內未過期的帖，回傳（保留帖文，更新後 seen）。
 
-    規則（第 17 號＋TTL 跟進，TTL = config.DEDUP_TTL_DAYS = 3 日）：
+    規則（第 17 號＋TTL 跟進，TTL = config.DEDUP_TTL_DAYS，現為 8 日；窗口調長時為窗口＋1）：
     - 更新 seen 時只寫入被保留的帖（被濾掉者早已在 seen 內，無須重寫）。
     - 鍵與 dedupe_posts 一致：(platform, id) 優先，後備 (platform, title)。
     - 過期：某鍵首次見到日期與當日相差 >= TTL 日，該帖可重新計入，
@@ -293,7 +293,7 @@ def dedupe_posts_cross_day(posts: List[Dict], seen: Dict, today=None,
       當日者才算「前日已見」。否則同日重跑 pipeline 會把首輪已記入
       seen 的帖全部濾掉（實測 50／50 被濾），
       同一輪內跨板塊的同一帖亦會被後一板塊濾掉。TTL 語義不變：
-      D 日首見，D+1、D+2 濾，D+3 起重新計入。
+      D 日首見，D+1…D+7 濾，D+8 起重新計入（TTL 8 時）。
     """
     from config import DEDUP_TTL_DAYS as _default_ttl
 

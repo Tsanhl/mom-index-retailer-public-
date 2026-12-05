@@ -47,7 +47,10 @@ class SummaryTests(unittest.TestCase):
         self.assertNotIn("宝妈指数", md)   # 2026-12-04 用户：宝妈指数删掉
         self.assertEqual(res["message"].split("\n")[:3], ["散户态度 2026-12-04", "整体：偏冲进", "美股大盘：偏冲进"])
         self.assertIn("个股：NVDA 逃出", res["message"])
-        self.assertIn("问题：Anthropic 缺 GUBA", res["message"])
+        self.assertIn("⚠️ 提醒：Anthropic 缺 GUBA", res["message"])
+        # 2026-12-05 用户：简讯只要态度／情绪／看法、个股、警报；不要链接，每天低命中率的词只放完整摘要
+        self.assertNotIn("http", res["message"])
+        self.assertNotIn("纳指 5.0%", res["message"])
 
     def test_empty_data_does_not_crash(self):
         res = summary.build({})

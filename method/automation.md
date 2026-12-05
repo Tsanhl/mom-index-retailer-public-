@@ -9,24 +9,29 @@
 
 ```
 [每天定时] Claude 桌面排程任务（Mac 开着、Claude 桌面 app 开着、Chrome 开着且已登录小红书）
-  ① 启动收档器            python3 tools/capture_receiver.py（后台；已在跑就跳过）
+  ① 启动收档器            python3 tools/capture_receiver.py（后台；已在跑就跳过：
+                          lsof -nP -iTCP:8766 -sTCP:LISTEN 有输出＝已在跑）
   ② 看今天抓什么          python3 tools/crawl_plan.py   → 小红书词表 xhs、股吧 PLAN guba（都来自 config.py）
-  ③ 抓小红书（Chrome）    tools/xhs_extract.js 的步骤，每词一次 → data/capture/<日>/xhs.json
-  ④ 抓股吧（Chrome）      tools/guba_extract.js 的步骤，PLAN 一次跑完 → data/capture/<日>/guba.json
+  ③ 抓小红书（Chrome）    每天开新分页；先确认已登录（看到登录框＝缺来源，不代登录）；
+                          tools/xhs_extract.js 的步骤，每词一次 → data/capture/<日>/xhs.json
+  ④ 抓股吧（Chrome）      新分页；tools/guba_extract.js 的步骤，PLAN 一次跑完 → data/capture/<日>/guba.json
+                          （两个抓取函数换日会自动清空分页里昨天的行）
   ⑤ 后半段（一条命令）    bash method/automation/run_daily.sh --no-open
         pipeline.py：读 ③④ 的抓取档 ＋ 老虎社区 HTTP → 7 天窗口 → 跨日去重 → 规则分析（态度／情绪／看法）
                      → 警报（极度看多／极度看空）→ 宏观收市价 → 看板数据 → 超过 7 天的资料移到废纸篓
         距上次搜索词周检满 7 天 → keyword_review.py --log（报告＋在 logging 记一行；周检失败也记「搜索词周检失败」，不影响当日）
-        summary.py ：写 summaries/<日>.md（完整）与 <日>.message.txt（简讯）
-                     → notify.py 把简讯发到用户选的地方（第 3 节）
-                     → logging/<日>/log.md 记一行「每日运行检查」（有问题列问题；没问题写「无问题」）
         publish_public.py --push --daily：公开看板（去掉原话）导出到 docs/，只提交 docs/ 并推送到私有仓库 origin
-                     （失败：简讯发「公开看板推送失败」、logging 记一行，今日结果照出；.env PUBLIC_SITE=0 关；
+                     （失败：写进今天简讯「问题」、logging 记一行，今日结果照出；.env PUBLIC_SITE=0 关；
                       origin 不是原仓库〔别人下载的副本〕就整步跳过）
                      公开仓库不在每日路线里：用户说「发布公开」才跑 release_public.py --push（AGENTS.md 规则 12）
+        summary.py ：写 summaries/<日>.md（完整）与 <日>.message.txt（简讯）；周检、推送等非致命失败写进「问题」
+                     → notify.py 把简讯发到用户选的地方（第 3 节）
+                     → logging/<日>/log.md 记一行「每日运行检查」（有问题列问题；没问题写「无问题」）
         看板服务没在跑就后台启动（http://127.0.0.1:8765/dashboard.html）
         任一步失败：简讯发「…失败」、logging 记「每日运行失败」，退出
-  ⑥ 汇报＋修                Claude 在排程任务的对话里贴出今天的简讯（summaries/<日>.message.txt 原文）；
+        最后一行印到屏幕：「run_daily 完成：非致命问题 N 项…」或「run_daily 失败…」——排程任务看这一行
+  ⑥ 汇报＋修                看 ⑤ 最后一行和 logging/<日>/log.md 里今天「未修」的行；
+                          Claude 在排程任务的对话里贴出今天的简讯（summaries/<日>.message.txt 原文）；
                           「问题」里是代码／流程问题的（失败、抓取出错）当场修、跑测试、重跑 ⑤，logging 另记一行「已修」；
                           抓取来源问题（滑块、身份核实）照写、不代解；有搜索词周检「建议换」就列出问用户
 ```
@@ -95,12 +100,20 @@ cron `MM HH * * *`（本机时间），taskId `retail-investor-motive-daily`，�
 在 <本项目资料夹的绝对路径> 做每日「散户态度」更新。
 先读 method/AGENTS.md，再严格照 method/automation.md 第 1 节 ①–⑥ 做。
 遇小红书滑块或股吧身份核实：存档、停止该来源、照跑后面的步骤，简讯「问题」会写明（不代解验证码、不代登录）。
-最后在本对话贴出 method/automation/summaries/<今天>.message.txt 的原文；代码／流程问题当场修、跑测试、重跑第 ⑤ 步，
-并在 logging/<今天>/log.md 记一行。不改门槛、词表、搜索词（要改先问用户）。
+第 ⑤ 步之后看它最后一行和 logging/<今天>/log.md 里今天「未修」的行：代码／流程问题当场修、跑测试、重跑第 ⑤ 步，
+并在 logging/<今天>/log.md 记一行。最后在本对话贴出 method/automation/summaries/<今天>.message.txt 的原文。
+不改门槛、词表、搜索词（要改先问用户）。
 ```
 
+**第一次排程前（一次）**：排程任务没人在旁边按「允许」，权限要先给好，否则第一次就会停在权限提示：
+1. 先手动跑一次完整流程（SETUP.md 第 3 节），过程中出现的权限都按「允许」并选「总是允许」：
+   Bash（python3、bash run_daily.sh、lsof）、Claude in Chrome 的网站（rednote.com、guba.eastmoney.com、127.0.0.1:8766）。
+2. 确认 Chrome 的小红书保持登录（登录过期＝当天小红书缺来源，不代登录）。
+3. 再说「每天 HH:MM 跑」建排程；建好后可在排程里点「立即运行」试一次。
+
 - 建议时间：北京时间早上 6 点以后（美股收市后，宏观对照才是当日收市价）。
-- 桌面 app 没开或 Mac 睡眠时不会跑；app 下次打开时会补跑。
+- 桌面 app 没开或 Mac 睡眠时不会跑（补不补跑看桌面 app 的排程设定，未实测）；漏掉的那天不会补抓——7 天窗口与跨日去重会接上，看板与摘要照常。
+- 抓取跨过午夜时，收档器按存档时间分日（同一天的抓取请在午夜前完成）。
 
 ## 5. 搜索词：每天标出、每周决定、改了就记
 
@@ -113,11 +126,18 @@ cron `MM HH * * *`（本机时间），taskId `retail-investor-motive-daily`，�
 
 ## 6. 摘要内容（`method/automation/summaries/<日期>.md`）
 
-0. **一句话**：整体＋三组的「态度，情绪，看法」；今日警报（极度看多／极度看空）。
+- 开头：运行资讯、**抓取总数**（抓回 → 有效 → 今天新帖 → 有表态）。
+0. **一句话**：有警报先列（极度看多／极度看空）；整体＋三组的「态度，情绪，看法」；三项方向不一致时加一句说明。
 1. **整体**：态度（冲进／逃出）、情绪（贪婪／恐慌）、看法（看多／看空）＋原文。
 2. **各板块**：美股大盘、美股半导体、Anthropic。
 3. **个股**：NVDA、AMD、ANT 等组内代码排前，再列组外热门代码。
-4. **问题**：缺来源、股吧没抓到的吧、抓取出错、今天命中率偏低的搜索词、跨板块重复帖数。
+4. **问题**：缺来源、股吧没抓到的吧、小红书没帖的搜索词（中途停）、抓取出错（含老虎社区连不上）、周检／推送等非致命失败、
+   今天命中率偏低的搜索词；跨板块重复帖数另作说明。
+5. **每周检查**（有才列）：搜索词周检一句话等。
+
+**简讯**（`<日期>.message.txt`，排程任务贴出这份；用户 2026-12-05：只要态度、情绪、看法〔整体＋各板块〕、个股、警报，不要链接）：
+题目 → 🔔 警报（有才列）→ 整体 → 三组各一行 → 个股 →「⚠️ 提醒」（只在有要处理的事时：缺来源、抓取出错、周检／推送失败、
+周检建议换词）。抓取总数、方向不一致说明、每天命中率偏低的词、每周一句都只在完整摘要与看板。
 
 ## 7. 档案
 

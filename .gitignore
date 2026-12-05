@@ -24,5 +24,6 @@ data/
 logging/*
 !logging/README.md
 method/automation/keyword_reviews/
+# 2026-12-05 用户：回测资料夹（含 records/、weekly/）推私有仓库；公开仓库由 release_public.py 整个排除
 # 2026-12-05 用户：公开看板（GitHub Pages）只放去掉原话的数据（method/automation/publish_public.py）
 !docs/data/

@@ -32,7 +32,7 @@ PAGE = os.path.join(ROOT, "frontend", "dashboard.html")
 DROP_KEYS = {"voices", "author", "url", "text", "title", "content"}   # 加上所有 *_quotes
 RUN_KEEP = {"run_id", "started_at", "status", "total_posts", "sector_sum", "by_source", "missing_sources",
             "guba_missing_boards", "source_modes", "age_window", "dedup_cross_day", "macro_status",
-            "alerts_fired", "alerts_enabled", "crawl_funnel"}
+            "alerts_fired", "alerts_enabled", "crawl_funnel", "xhs_missing_keywords"}
 LEAK_MARKS = ("xiaohongshu.com/explore", "guba.eastmoney.com/news", "laohu8.com/post", "\"author\"", "/Users/")
 PUBLIC_NOTICE = ("公开版：只放占比和标签，不放原帖原话、用户名和链接。"
                  "下载仓库、用自己的 Chrome 登录状态跑流程，本机看板就是含原话的完整版。")
@@ -43,7 +43,7 @@ PUBLIC_GUIDE = [   # 公开看板顶部「怎么用」（与 README「一页看�
     ('GitHub 与公开看板', '仓库 github.com/Tsanhl/mom-index-retailer-public-（程序、说明、去掉原话的看板数据）；看板 https://tsanhl.github.io/mom-index-retailer-public-/，由原作者决定何时更新。下载后照 SETUP.md 设置，每天几点跑你自己定，本机看板是含原话、每天更新的完整版。'),
 ]
 AUTHOR = "Retail Investor Motive <Tsanhl@users.noreply.github.com>"
-OWNER_REPO = "tsanhl/retail-investor-mom-index-"   # 只有这个仓库的本机副本才推送公开看板
+OWNER_REPO = "tsanhl/mom-private-"   # 只有这个仓库（2026-12-05 起的私有仓库）的本机副本才推送公开看板
 _OWNER_RE = re.compile(r"/" + re.escape(OWNER_REPO) + r"(\.git)?/?$")
 
 

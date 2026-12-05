@@ -31,7 +31,8 @@
  *   4. run this function: await (new Function(sessionStorage.momfn))()(sector, keyword)
  *      -> returns {K, f, n, t}; f=true means the 'Filtered' label is on (filter applied).
  *      If f is false, redo step 2-3 for that keyword before trusting the rows.
- *   Rows pile up in sessionStorage.momxhs (same tab).
+ *   Rows pile up in sessionStorage.momxhs (same tab; cleared automatically when the local date changes,
+ *   so a tab reused the next day never re-sends yesterday's rows). Use a fresh tab for each daily run anyway.
  * Hand-off (the site's CSP and big tool outputs block direct transfer):
  *   window.name = JSON.stringify({source:'xhs', rows: JSON.parse(sessionStorage.momxhs).filter(r => r.filtered)});
  *   The receiver MERGES by default (adds to today's file, replaces only the keywords sent again; re-sending
@@ -60,6 +61,9 @@ return (async (S, K) => {
     scrollBy(0, 2200);
     await sl(1600);
   }
+  // 2026-12-05 审查：同一分页隔天再用，昨天的行会被当成今天送出 → 换日就清空（本机日期）。
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+  if (sessionStorage.momxhsday !== today) { sessionStorage.momxhs = '[]'; sessionStorage.momxhsday = today; }
   const A = JSON.parse(sessionStorage.momxhs || '[]');
   for (const p of m.values()) A.push({ ...p, sector: S, keyword: K, filtered: f });
   sessionStorage.momxhs = JSON.stringify(A);

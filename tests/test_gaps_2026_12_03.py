@@ -5,6 +5,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 import urllib.request
 from unittest.mock import MagicMock, patch
 
@@ -36,8 +37,14 @@ class ServerTests(unittest.TestCase):
             with urllib.request.urlopen(f"http://127.0.0.1:{port}/dashboard.html", timeout=5) as r:
                 self.assertEqual(r.status, 200)
                 self.assertIsNone(r.headers.get("Access-Control-Allow-Origin"))
-            with urllib.request.urlopen(f"http://127.0.0.1:{port}/data/dashboard_data.json", timeout=5) as r:
-                self.assertEqual(r.status, 200)
+            # 2026-12-05 审查：刚下载的副本还没跑过 pipeline，data/ 是空的 → 404 才对；有档时要 200。
+            if os.path.exists(os.path.join(server.DATA_DIR, "dashboard_data.json")):
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/data/dashboard_data.json", timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+            else:
+                with self.assertRaises(urllib.error.HTTPError) as cm:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/data/dashboard_data.json", timeout=5)
+                self.assertEqual(cm.exception.code, 404)
         finally:
             httpd.shutdown()
             httpd.server_close()

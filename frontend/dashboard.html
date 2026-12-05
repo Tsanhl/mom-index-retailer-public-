@@ -341,7 +341,7 @@ function renderRunInfo(data) {
       + `共 <b>${m.total_posts ?? '—'}</b> 帖（同帖只计一次${m.sector_sum && m.sector_sum !== m.total_posts ? '；各板块相加 ' + m.sector_sum + '，跨板块的帖两边都算' : ''}）<br>`
       + (m.age_window && m.age_window.max_age_days ? `时间窗口：只算 ${m.age_window.max_age_days} 天内发的帖（窗口外去掉 ${m.age_window.dropped_total || 0} 帖）<br>` : '')
       + `分来源：${escapeHtml(bySource)}${m.source_modes ? '（抓法：' + Object.entries(m.source_modes).map(([k, v]) => escapeHtml(k === 'xhs' ? '小红书' : k === 'guba' ? '股吧' : k === 'tiger' ? '老虎' : k) + ' ' + escapeHtml(v === 'chrome_capture' ? 'Chrome' : v === 'http' ? 'HTTP' : v === 'missing' ? '缺' : v)).join('、') + '）' : ''}<br>`
-      + `${m.guba_missing_boards && Object.keys(m.guba_missing_boards).length ? '股吧没抓到：' + Object.entries(m.guba_missing_boards).map(([k, v]) => escapeHtml(SECTOR_NAMES[k] || k) + ' ' + v.map(escapeHtml).join('、')).join('；') + '（多半遇身份核实）· ' : ''}${m.collection_errors && Object.keys(m.collection_errors).length ? '抓取出错：' + Object.entries(m.collection_errors).map(([k, v]) => escapeHtml(k) + ' ' + escapeHtml(String(v).slice(0, 80))).join('；') + ' · ' : ''}警报 ${m.alerts_fired ?? 0} 条（${m.alerts_enabled ? '已启用' : '未启用'}）${m.raw_file ? ' · raw：' + escapeHtml(m.raw_file) : ''}</div>`;
+      + `${m.guba_missing_boards && Object.keys(m.guba_missing_boards).length ? '股吧没抓到：' + Object.entries(m.guba_missing_boards).map(([k, v]) => escapeHtml(SECTOR_NAMES[k] || k) + ' ' + v.map(escapeHtml).join('、')).join('；') + '（多半遇身份核实）· ' : ''}${m.xhs_missing_keywords && Object.keys(m.xhs_missing_keywords).length ? '小红书没帖的搜索词：' + Object.entries(m.xhs_missing_keywords).map(([k, v]) => escapeHtml(SECTOR_NAMES[k] || k) + ' ' + v.map(escapeHtml).join('、')).join('；') + '（没抓到或一周内没帖，多半遇滑块中途停）· ' : ''}${m.collection_errors && Object.keys(m.collection_errors).length ? '抓取出错：' + Object.entries(m.collection_errors).map(([k, v]) => escapeHtml(k) + ' ' + escapeHtml(String(v).slice(0, 80))).join('；') + ' · ' : ''}警报 ${m.alerts_fired ?? 0} 条（${m.alerts_enabled ? '已启用' : '未启用'}）${m.raw_file ? ' · raw：' + escapeHtml(m.raw_file) : ''}</div>`;
     const missing = m.missing_sources || [];
     if (missing.length) {
       html += `<div class="missing">⚠️ 缺失来源：${missing.map(x => escapeHtml(`${x.sector} 缺 ${x.source}`)).join('；')}——该板块态度可能失真，不可与平日直接比较。</div>`;
@@ -499,7 +499,8 @@ function flowBox(name, color, f, opts) {
   const share = f.rush_share != null ? '冲进占 ' + shareText(f.label, f.rush_share, rush + flush, '冲进／逃出') + '（已做的帖算 2 倍）' : '暂无冲进／逃出帖';
   const ex = Object.entries(f.excluded || {}).map(([k, v]) => `${FLOW_NAMES[k] || k} ${v}`).join('、');
   const flags = Object.entries(f.flags || {}).filter(([, v]) => v).map(([k, v]) => `${FLAG_NAMES[k] || k} ${v}`).join('、');
-  const src = Object.entries(f.by_source || {}).map(([k, v]) => `${srcMark(k)} ${v.rush}:${v.flush}`).join(' · ');
+  const src = Object.entries(f.by_source || {}).map(([k, v]) => `${srcMark(k)} ${v.posts ?? '—'} 帖 ${v.rush}:${v.flush}`).join(' · ');
+  const crawl = opts && opts.crawl ? crawlLine(opts.crawl, f) : '';
   const last = f.last48h ? `近 48 小时 <b class="r">${f.last48h.rush}</b> : <b class="f">${f.last48h.flush}</b>` : '';
   const n = f.small ? 10 : ((opts && opts.quotes) || 5);
   const qs = (title, list) => list && list.length ? `<h4>${title}</h4>${list.slice(0, n).map(flowQuote).join('')}` : '';
@@ -516,15 +517,25 @@ function flowBox(name, color, f, opts) {
   return `<div class="flow-box">
     <div class="flow-head"><span class="name" style="color:${color}">${escapeHtml(name)}</span><span><span class="flow-tag ${flowClass(f.label)}">态度${escapeHtml(tagLabel(f.label, rush, flush, '冲进', '逃出'))}</span>${e ? ` <span class="emo-tag ${emoClass(e.label)}">情绪${escapeHtml(tagLabel(e.label, e.greed, e.fear, '贪婪', '恐慌'))}</span>` : ''}${st ? ` <span class="st-tag ${stClass(st.label)}">看法${escapeHtml(tagLabel(st.label, st.bull, st.bear, '看多', '看空'))}</span>` : ''}</span></div>
     <div class="sec-label"><span>态度：冲进还是逃出</span></div>
+    ${crawl}
     <div class="flow-bar"><div class="r" style="width:${rush / tot * 100}%"></div><div class="f" style="width:${flush / tot * 100}%"></div></div>
     <div class="flow-nums">冲进 <b class="r">${rush}</b>（已做 ${(f.did || {}).rush || 0}）· 逃出 <b class="f">${flush}</b>（已做 ${(f.did || {}).flush || 0}）· 在问 ${c.ask || 0} · 两边都有 ${c.mixed || 0}<br>
-      ${share}${last ? '<br>' + last : ''}${src ? '<br>分来源（冲:逃）' + escapeHtml(src) : ''}
+      ${share}${last ? '<br>' + last : ''}${src && !crawl ? '<br>分来源（计入帖 冲:逃）' + escapeHtml(src) : ''}
       ${flags ? '<br>带杠杆／重仓等：' + escapeHtml(flags) : ''}
       ${ex ? '<br><span style="color:#64748b">已剔除：' + escapeHtml(ex) + '</span>' : ''}</div>
     ${emoBlock(e)}
     ${stanceBlock(st)}
     <div class="flow-quotes">${qs('🟢 冲进原文', f.rush_quotes)}${qs('🔴 逃出原文', f.flush_quotes)}${e ? eqs('😀 贪婪原文', e.greed_quotes) + eqs('😨 恐慌原文', e.fear_quotes) : ''}${st ? sqs('📈 看多原文', st.bull_quotes) + sqs('📉 看空原文', st.bear_quotes) : ''}${opts && opts.ask ? qs('❓ 在问能不能买', f.ask_quotes) : ''}</div>
   </div>`;
+}
+
+// 2026-12-05 用户：整体卡在「态度」下面加抓了多少、算了多少（各来源：抓回 → 计入 → 冲:逃）。
+function crawlLine(cf, f) {
+  if (!cf || !cf.crawled) return '';
+  const n = x => Number(x || 0).toLocaleString('en-US'), bs = f.by_source || {}, c = f.counts || {};
+  const one = (key, mark) => { const v = bs[mark] || {}; return `${srcMark(mark)} ${n(cf.crawled[key])} → ${n(v.posts)} → ${v.rush || 0}:${v.flush || 0}`; };
+  return `<div class="note" style="margin:2px 0 6px">抓回 → 计入 → 冲:逃：${one('xhs', 'XHS')} · ${one('guba', 'GUBA')} · ${one('tiger', 'TIGER')}<br>
+    合计 ${n(cf.crawled.total)} → ${n(f.counted)} → ${c.rush || 0}:${c.flush || 0}（计入＝今天新出现、去掉新闻／教程／推广等不算的帖；其余大多不表态）</div>`;
 }
 
 function renderFlow(data) {
@@ -535,7 +546,7 @@ function renderFlow(data) {
   if (!latest) { el.innerHTML = header + '<div class="alerts-none">暂无数据</div>'; return; }
   const keys = Object.keys(latest.sectors || {}).filter(k => !Object.keys(SECTOR_INFO).length || SECTOR_INFO[k]);
   const boxes = [];
-  if (data.flow_all) boxes.push(flowBox('整体（同帖只计一次）', '#e2e8f0', data.flow_all, { quotes: 8 }));
+  if (data.flow_all) boxes.push(flowBox('整体（同帖只计一次）', '#e2e8f0', data.flow_all, { quotes: 8, crawl: data.run_manifest?.crawl_funnel }));
   keys.forEach(k => boxes.push(flowBox(SECTOR_NAMES[k] || k, SECTOR_COLORS[k] || '#e2e8f0', (latest.sectors[k] || {}).flow, { quotes: 6, ask: true })));
   const ov = data.overlap;
   const ovNote = ov && ov.posts
@@ -574,7 +585,7 @@ function funnelNote(cf, days) {
   if (!cf || !cf.crawled) return '';
   const n = x => Number(x || 0).toLocaleString('en-US'), c = cf.crawled, sg = cf.signals || {};
   return `<div class="note" style="margin-top:6px">抓取总数：抓回 <b>${n(c.total)}</b> 条（小红书 ${n(c.xhs)}／股吧 ${n(c.guba)}／老虎 ${n(c.tiger)}）
-    → 去掉空帖、重复、新闻、${days} 天前旧帖后 <b>${n(cf.valid)}</b> → 今天新出现 <b>${n(cf.new)}</b>（另 ${n(cf.seen_before)} 条前几天已算过）
+    → 去掉空帖、重复、股吧资讯、${days} 天前旧帖后 <b>${n(cf.valid)}</b> → 今天新出现 <b>${n(cf.new)}</b>（另 ${n(cf.seen_before)} 条前几天已算过）
     → 有表态：态度 ${n(sg.attitude)}、情绪 ${n(sg.emotion)}、看法 ${n(sg.stance)} 帖。大多数帖只是闲聊、提问或转述，不表态不计。</div>`;
 }
 

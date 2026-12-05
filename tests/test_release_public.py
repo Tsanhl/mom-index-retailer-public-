@@ -13,7 +13,9 @@ class ExcludeTest(unittest.TestCase):
     def test_private_stuff_never_released(self):
         for p in ("data/raw/a.jsonl", "data/dedup_seen.json", "logging/2026-12-05/log.md",
                   "logging/history_before_2026-12-04.md", "method/automation/summaries/x.md",
-                  "method/automation/logs/x.log", "method/automation/keyword_reviews/x.md", ".env"):
+                  "method/automation/logs/x.log", "method/automation/keyword_reviews/x.md", ".env",
+                  "method/backtest recording/backtest.py", "method/backtest recording/records/signals.jsonl",
+                  "tests/test_backtest_recording.py"):
             self.assertTrue(rp.excluded(p), p)
 
     def test_project_files_released(self):

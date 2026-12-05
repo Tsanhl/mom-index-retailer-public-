@@ -9,7 +9,7 @@
 
 缺来源不再是警报（同日改警报定义）：照样记 manifest missing_sources，写在看板运行资料、摘要与简讯的「问题」。
 写 data/alerts_latest.json（本次）与 data/alert_history.jsonl（同日同对象同类型只记一次）。
-看板「今日警报」、每日摘要与简讯显示。.env ALERTS_ENABLED=1 开。
+看板「今日警报」、每日摘要与简讯显示。默认开；.env ALERTS_ENABLED=0 关。
 """
 import json
 import os
@@ -18,8 +18,8 @@ from typing import Dict, List, Optional
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 
-# 总开关（.env ALERTS_ENABLED=1；用户 2026-12-04 开启）。关着时 run_alerts 直接返回。
-ALERTS_ENABLED = os.environ.get("ALERTS_ENABLED", "0").strip() == "1"
+# 总开关（用户 2026-12-04 开启；2026-12-05 审查：默认改为开，下载者不设 .env 也与文件一致；.env 写 ALERTS_ENABLED=0 可关）。
+ALERTS_ENABLED = os.environ.get("ALERTS_ENABLED", "1").strip() == "1"
 
 RULES = {
     "EXTREME_BULL": {"name": "极度看多", "labels": ("冲进", "贪婪", "看多")},

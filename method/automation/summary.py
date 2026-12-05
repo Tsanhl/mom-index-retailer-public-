@@ -139,6 +139,10 @@ def _both(f: Optional[Dict]) -> str:
     return out
 
 
+# 本机私有回测（method/backtest recording/，公开版没有）：有就说「还在回测」，没有照写「未经回测」。
+BACKTEST_DIR = os.path.join(os.path.dirname(HERE), "backtest recording")
+BACKTEST_NOTE = "规则还在回测（本机每天记录、每周比对实际涨跌，样本够了才下结论），不构成投资建议。"
+
 MIXED_NOTE = ("三项方向不一致不是算错：态度看有没有在买／卖，情绪看用词，看法看说涨／说跌，多半出自不同的帖"
               "（例：一批人止损离场，另一批人没动作、只说长期看好）——代表散户分歧。")
 
@@ -168,7 +172,7 @@ def funnel_line(m: Dict) -> str:
             f" → 有表态：态度 {sg.get('attitude', 0)}、情绪 {sg.get('emotion', 0)}、看法 {sg.get('stance', 0)} 帖")
 
 
-def build(data: Dict) -> Dict:
+def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
     """返回 {date, markdown, notify}；data 为 dashboard_data.json 内容。"""
     latest = data.get("latest") or {}
     date = latest.get("date") or datetime.now().strftime("%Y-%m-%d")
@@ -181,7 +185,7 @@ def build(data: Dict) -> Dict:
     run = m.get("run_id", "—")
     L.append(f"运行 {run} · 共 {m.get('total_posts', '—')} 帖 · 分来源 "
              + " · ".join(f"{k} {v}" for k, v in (m.get("by_source") or {}).items())
-             + (f" · 其中 {m['dedup_cross_day']} 帖前几天已计、今日不重算" if m.get("dedup_cross_day") else "")
+             + (f" · 其中 {m['dedup_cross_day']} 帖前几天已计、今日不重算" if m.get("dedup_cross_day") and not m.get("crawl_funnel") else "")
              + (f" · 只算 {m['age_window']['max_age_days']} 天内发的帖（窗口外去掉 {m['age_window'].get('dropped_total', 0)}）"
                 if (m.get("age_window") or {}).get("max_age_days") else ""))
     if funnel_line(m):
@@ -190,11 +194,13 @@ def build(data: Dict) -> Dict:
     L.append("> **态度**＝冲进还是逃出：按帖子里的买卖用词分类（已做算 2 倍）。**情绪**＝贪婪还是恐慌：按个人帖里的情绪词（梭哈、赢麻／割肉、亏麻…）。"
              "**看法**＝看多还是看空：帖子说会涨还是会跌（不是买卖，问句不算）。"
              "新闻、加密货币、教程、只谈 A 股／港股的帖都不算。不足 5 帖标「样本不足」但照给平均，不足 10 帖原文全列。"
-             "规则未经回测，不构成投资建议。")
+             + (BACKTEST_NOTE if os.path.isdir(BACKTEST_DIR) else "规则未经回测，不构成投资建议。"))
     L.append("")
 
     # 一句话
+    al = data.get("alerts") or []
     L += ["## 一句话", ""]
+    L += [f"- 🔔 **警报：{a.get('message', '')}**" for a in al]   # AGENTS 汇报格式：有警报先列
     L.append(f"- **整体：{_both(fa)}**")
     for k in keys:
         L.append(f"- {names.get(k, k)}：{_both((sectors.get(k) or {}).get('flow'))}")
@@ -203,7 +209,6 @@ def build(data: Dict) -> Dict:
     L.append("")
 
     # 警报（只在本机）
-    al = data.get("alerts") or []
     if al:
         L += ["## 🔔 今日警报（极度看多／极度看空）", ""] + [f"- {a.get('message', '')}" for a in al] + [""]
 
@@ -266,9 +271,14 @@ def build(data: Dict) -> Dict:
         issues.append(f"{names.get(x.get('sector'), x.get('sector'))} 缺 {x.get('source')}")
     for k, boards in (m.get("guba_missing_boards") or {}).items():
         issues.append(f"股吧 {names.get(k, k)} 没抓到：{'、'.join(boards)}（多半遇身份核实；不是零情绪）")
+    for k, kws in (m.get("xhs_missing_keywords") or {}).items():   # 小红书中途停（多半滑块）：没抓到的搜索词
+        issues.append(f"小红书 {names.get(k, k)} {len(kws)} 个搜索词没抓到：{'、'.join(kws[:8])}{'…' if len(kws) > 8 else ''}"
+                      "（多半遇滑块中途停；不是零情绪）")
     for k, err in (m.get("collection_errors") or {}).items():
         issues.append(f"抓取／存档出错 {k}：{str(err)[:120]}")
     # 每天只「标出」（一天帖少、起伏大）；换不换看每周的搜索词周检（method/automation/keyword_review.py）。
+    issues += [x for x in (extra_issues or []) if x]
+    need_action = list(issues)   # 简讯只提要处理的问题（缺来源、出错、失败）；每天命中率偏低的词只放完整摘要
     low = [k for k in data.get("keyword_yield") or [] if k.get("source") == "XHS" and k.get("current", True)
            and k.get("posts", 0) >= 10 and k.get("stance_yield_pct", k.get("yield_pct", 100)) < 10]
     if low:
@@ -280,7 +290,7 @@ def build(data: Dict) -> Dict:
         L.append(f"- 说明：{ov['posts']} 帖同时出现在多个板块（两边都算）")
     L.append("")
 
-    # 简讯（几行，用户 2026-12-04：「summary message to user simple」）
+    # 简讯（用户 2026-12-05：只要态度、情绪、看法〔整体＋各板块〕、个股、警报；不要链接）
     msg = [f"散户态度 {date}"]
     if al:   # 极度看多／极度看空（严格：三项都是最强一级）放最前
         msg.append("🔔 警报：" + "；".join(a.get("message", "") for a in al))
@@ -293,8 +303,8 @@ def build(data: Dict) -> Dict:
     if focus:
         msg.append("个股：" + "；".join(
             f"{s} {_lab(by_sym[s]['label'], by_sym[s].get('rush'), by_sym[s].get('flush'), '冲进', '逃出')}" for s in focus))
-    msg.append("问题：" + ("；".join(issues) if issues else "无"))
-    msg.append("看板 http://127.0.0.1:8765/dashboard.html")
+    if need_action:
+        msg.append("⚠️ 提醒：" + "；".join(need_action))
     return {"date": date, "markdown": "\n".join(L),
             "issues": issues, "message": "\n".join(msg), "run_id": m.get("run_id")}
 
@@ -332,14 +342,27 @@ def main(argv=None) -> int:
     ap.add_argument("--no-open", action="store_true")
     ap.add_argument("--quiet", action="store_true", help="只写档：不发简讯、不记 logging、不打开")
     ap.add_argument("--weekly", action="store_true", help="今天 run_daily 跑了搜索词周检：简讯与 logging 带一句结果")
+    ap.add_argument("--note", action="append", default=[], help="档案第一行加进简讯与摘要「每周检查」（如回测周报一句话）")
+    ap.add_argument("--problem", action="append", default=[], help="run_daily 的非致命失败（周检、回测、公开推送）：进「问题」与 logging")
     a = ap.parse_args(argv)
     if not os.path.exists(a.data):
         print(f"找不到 {a.data}，请先运行 pipeline.py", file=sys.stderr)
         return 1
     with open(a.data, encoding="utf-8") as f:
-        res = build(json.load(f))
+        res = build(json.load(f), extra_issues=a.problem)
     wk = weekly_note(res["date"]) if a.weekly else None
-    message = res["message"] + (f"\n{wk}" if wk else "")
+    notes = [wk] if wk else []
+    message = res["message"]
+    if wk and "建议换" in wk:   # 要用户决定的才进简讯
+        message += f"\n⚠️ {wk}"
+    for p in a.note:
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as f:
+                first = f.readline().strip()
+            if first:
+                notes.append(first)
+    if notes:   # 每周检查（周检、回测）放完整摘要
+        res["markdown"] += "\n## 每周检查\n\n" + "\n".join(f"- {n}" for n in notes) + "\n"
     os.makedirs(a.out_dir, exist_ok=True)
     path = os.path.join(a.out_dir, f"{res['date']}.md")
     with open(path, "w", encoding="utf-8") as f:

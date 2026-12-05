@@ -48,13 +48,13 @@
 4. **密钥只放本机 `.env`**，不贴聊天、截图、程式码、log。
 5. **验证页 ≠ 零情绪**：股吧验证页、小红书滑块都记缺来源，不记 0 条、不当冷清。Claude 不代解验证码。
 6. **改动先试跑**：`python3 -m unittest discover -s tests` 全过、`python3 pipeline.py` 跑通才算完成；`data/` 档不写回。
-7. **判断事项等用户定**：改分类门槛、搜索词、冲进／逃出／情绪／看法词表、新想法，先汇报等决定。数值只改 `config.py`（词表只改对应 json）。搜索词按 `automation.md` 第 5 节：每天标出、每周周检建议、用户同意才换。
+7. **判断事项等用户定**：改分类门槛、搜索词、冲进／逃出／情绪／看法词表、新想法，先汇报等决定。数值改 `config.py`；态度／情绪／看法的五段门槛（65/55/45/35%）与 `MIN_SAMPLE` 在 `analyzer/flow.py` 顶部；词表只改对应 json。搜索词按 `automation.md` 第 5 节：每天标出、每周周检建议、用户同意才换。
 8. **自动修正**：工作中发现的缺口、bug、文件过时，同一轮内修好并汇报；判断事项除外。
 9. **每个问题、每次改动都记 log**：`logging/<日期>/log.md` 一行一项（格式见 `logging/README.md`）——修了的 bug、改的规则／词表／搜索词、每周搜索词周检（脚本自动记）、用户的决定都要有一行。
 10. **清理一律移入 Mac 废纸篓**，不永久删除。
 11. **公开看板只放占比和标签**（用户 2026-12-05）：`docs/` 只由 `method/automation/publish_public.py` 写，不放原帖原话、用户名、链接；不要把 `data/`、logging 或其他档案放进 `docs/`。
 12. **两个仓库分开，私有先、公开要用户说**（用户 2026-12-05）：
-    - 私有仓库 `origin` ＝ github.com/Tsanhl/retail-investor-mom-index-（完整项目，logging 内容与 `data/` 仍不上传）：所有提交、每日运行的 `docs/` 都只推这里。
+    - 私有仓库 `origin` ＝ github.com/Tsanhl/mom-private-（2026-12-05 起；完整项目含私有回测资料夹，logging 每日内容与 `data/` 仍不上传）：所有提交、每日运行的 `docs/` 都只推这里。
     - 公开仓库 ＝ github.com/Tsanhl/mom-index-retailer-public-（Mac 上不留公开仓库资料夹：发布时临时 clone、推完即丢；独立历史、作者一律 `Tsanhl@users.noreply.github.com`）：**只在用户明确说「发布公开」时**跑 `python3 method/automation/release_public.py --push`；先不加 `--push` 预览。每日运行、修 bug、改文件都不碰公开仓库。
     - 两个仓库提交都用 noreply 邮箱（本仓库 `git config --local user.email` 已设），不用个人邮箱。
 
