@@ -526,7 +526,7 @@ function flowBox(name, color, f, opts) {
       ${ex ? '<br><span style="color:#64748b">已剔除：' + escapeHtml(ex) + '</span>' : ''}</div>
     ${emoBlock(e)}
     ${stanceBlock(st)}
-    ${opts && opts.subNote ? `<div class="note" style="margin-top:6px">全组合计（含没点名币种的帖）；原文见下面 ${opts.subNote.map(escapeHtml).join('、')} 两张卡。</div>` : ''}
+    ${opts && opts.subNote ? `<div class="note" style="margin-top:6px">全组合计（含没点名币种的帖）；${opts.subNote.map(escapeHtml).join('、')} 分开算见下面的卡${opts.pub ? '' : '（原文在那里）'}。</div>` : ''}
     <div class="flow-quotes">${qs('🟢 冲进原文', f.rush_quotes)}${qs('🔴 逃出原文', f.flush_quotes)}${e ? eqs('😀 贪婪原文', e.greed_quotes) + eqs('😨 恐慌原文', e.fear_quotes) : ''}${st ? sqs('📈 看多原文', st.bull_quotes) + sqs('📉 看空原文', st.bear_quotes) : ''}${opts && opts.ask ? qs('❓ 在问能不能买', f.ask_quotes) : ''}</div>
   </div>`;
 }
@@ -554,7 +554,7 @@ function renderFlow(data) {
     const s = latest.sectors[k] || {}, subs = s.subs || {}, color = SECTOR_COLORS[k] || '#e2e8f0';
     const hasSubs = Object.keys(subs).length > 0;
     // 有子项的组（加密货币）：组卡只给全组的计算，原文放到各子项卡（用户 2026-12-06）。
-    boxes.push(flowBox(SECTOR_NAMES[k] || k, color, s.flow, { quotes: hasSubs ? 0 : 6, ask: !hasSubs, subNote: hasSubs ? Object.keys(subs) : null }));
+    boxes.push(flowBox(SECTOR_NAMES[k] || k, color, s.flow, { quotes: hasSubs ? 0 : 6, ask: !hasSubs, subNote: hasSubs ? Object.keys(subs) : null, pub: !!data.public }));
     Object.entries(subs).forEach(([sym, f]) => boxes.push(flowBox(`${SECTOR_NAMES[k] || k} · ${sym}`, color, f, { quotes: 6, ask: true })));
   });
   const ov = data.overlap;
