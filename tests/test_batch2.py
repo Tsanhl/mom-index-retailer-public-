@@ -171,11 +171,12 @@ class AuditFollowUpTests(unittest.TestCase):
             self.assertFalse((ROOT / "collectors" / name).exists(), name)
 
     def test_gitignore_covers_batch1_derived_files(self):
-        gi = (ROOT / ".gitignore").read_text(encoding="utf-8")
-        for name in ("data/run_manifest.json",
-                     "data/run_manifest_history.jsonl", "data/alerts_latest.json",
-                     "data/alert_history.jsonl"):
-            self.assertIn(name, gi)
+        # 2026-12-06：.gitignore 以整个 data/ 排除；这里查 git 实际是否忽略，不查逐行写法。
+        import subprocess
+        for name in ("data/run_manifest.json", "data/run_manifest_history.jsonl", "data/alerts_latest.json",
+                     "data/alert_history.jsonl", "data/dedup_seen.json", "data/raw/x.jsonl"):
+            r = subprocess.run(["git", "check-ignore", "-q", name], cwd=ROOT)
+            self.assertEqual(r.returncode, 0, name)
 
     def test_workflow_has_no_stale_x_tomorrow(self):
         text = (ROOT / "method" / "WORKFLOW.md").read_text(encoding="utf-8")

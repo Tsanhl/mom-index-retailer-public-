@@ -1,12 +1,10 @@
 """
-宏觀收市價對照（第 13 號，2026-12-02；2026-12-03 起三組）
+宏觀收市價對照（三組各一個對照標的＋VIX）
 
 來源：Yahoo Finance 公開 chart 接口，無須金鑰。
   https://query1.finance.yahoo.com/v8/finance/chart/<symbol>?range=5d&interval=1d
   附 User-Agent；query1 失敗（連線錯誤／429／非 200）時改試 query2
-  同一路徑。選源：首選 Stooq 每日 CSV 於 2026-12-02 自 VM
-  驗證失敗（CSV 端點 30 秒空回應、首頁連線逾時），故按任務後備
-  規則改用 Yahoo；對照標的唯一來源為 config.MACRO_TICKERS。
+  同一路徑。對照標的唯一來源為 config.MACRO_TICKERS。
 
 行為：
 - 只取最近一個已收市交易日的收市價，連同前一日收市計漲跌幅；
@@ -59,7 +57,7 @@ def _session_open_bar(meta: Dict, last_ts: int, now_ts: float) -> bool:
     不是收市價（實測 2026-12-02 14:11 UTC：GC=F 最後一條為 12-02，
     時段至 12-03 04:59 UTC 才結束）。meta.currentTradingPeriod.regular
     有 start／end 時，若最後一條的時間戳 >= start 且現在 < end，
-    即屬未收市，須剔除；meta 無此欄位時不剔除（行為與舊版一致）。
+    即屬未收市，須剔除；meta 無此欄位時不剔除。
     """
     regular = ((meta or {}).get("currentTradingPeriod") or {}).get("regular") or {}
     start, end = regular.get("start"), regular.get("end")
@@ -156,10 +154,6 @@ def _entry(cfg: Dict, fetched: Dict) -> Dict:
         "change_pct": _change_pct(fetched["close"], fetched["prev_close"]),
         "currency": fetched.get("currency") or "USD",
     }
-    if cfg.get("proxy"):
-        entry["proxy"] = True
-    if cfg.get("substitute"):
-        entry["substitute"] = True
     if cfg.get("note"):
         entry["note"] = cfg["note"]
     return entry
@@ -192,10 +186,7 @@ def fetch_daily_closes(tickers: Optional[Dict] = None) -> Dict:
     try:
         vix_fetched = fetch_symbol_close(MACRO_VIX["symbol"])
         vix_date = vix_fetched["date"]
-        vix_entry = _entry(
-            {**MACRO_VIX, "proxy": False, "substitute": False, "note": ""},
-            vix_fetched,
-        )
+        vix_entry = _entry(MACRO_VIX, vix_fetched)
     except Exception as e:
         errors[MACRO_VIX["symbol"]] = str(e)
 

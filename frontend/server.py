@@ -26,8 +26,7 @@ class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
         super().end_headers()
 
 def make_server(port=8765, host=None):
-    """只綁本機（2026-12-03 審查待決 4 號）：舊版經 http.server.test 監聽全部網卡並帶 CORS *，
-    同一網絡可讀看板數據。要開放給其他機器須明確設 MOTIVE_HOST。"""
+    """只綁本機、不帶 CORS（同一網絡的其他機器讀不到看板數據）。要開放給其他機器須明確設 MOTIVE_HOST。"""
     host = host or os.environ.get("MOTIVE_HOST", "127.0.0.1")
     handler = partial(NoCacheHandler, directory=FRONTEND_DIR)
     return http.server.ThreadingHTTPServer((host, port), handler)

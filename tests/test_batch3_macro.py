@@ -134,7 +134,7 @@ class FetchDailyClosesTests(unittest.TestCase):
         self.assertEqual(data["errors"], {})
         # 註明：cpo 為近似對照；ant 自 2026-12-03 用 ANT 本身收市價（2026-11-19 上市）。
         self.assertNotIn("cpo", data["symbols"])
-        self.assertFalse(data["symbols"]["ant"].get("substitute", False))
+        self.assertNotIn("substitute", data["symbols"]["ant"])
         self.assertIn("上市", data["ant_note"])
 
     def test_single_symbol_failure_does_not_affect_others(self):
@@ -291,7 +291,7 @@ class ConfigMacroTests(unittest.TestCase):
         self.assertEqual(set(config.MACRO_TICKERS), set(config.SECTOR_KEYS))
 
     def test_ant_is_listed_and_cpo_removed(self):
-        self.assertFalse(config.MACRO_TICKERS["ant"]["substitute"])
+        self.assertNotIn("substitute", config.MACRO_TICKERS["ant"])   # 2026-12-06：替代对照的旧栏位已删
         self.assertEqual(config.MACRO_TICKERS["ant"]["symbol"], "ANT")
         self.assertNotIn("cpo", config.MACRO_TICKERS)
         self.assertIn("2026-11-19", config.ANT_MACRO_NOTE)

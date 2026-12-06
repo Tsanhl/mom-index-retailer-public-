@@ -138,7 +138,7 @@ def dedupe_posts(posts: List[Dict]) -> List[Dict]:
 
 
 # ------------------------------------------------------------------
-# 跨日去重（第 17 號）：同一真實帖文連續多日出現只計一次。
+# 跨日去重：同一真實帖文連續多日出現只計一次。
 # 鍵定義沿用 dedupe_posts：(platform, id) 優先，後備 (platform, title)，
 # 不另發明一套鍵。狀態持久化於 data/dedup_seen.json。
 # ------------------------------------------------------------------
@@ -194,24 +194,13 @@ def _seen_today_or_later(first_seen, today) -> bool:
     return seen_date is not None and seen_date >= today
 
 
-def _load_seen_entries(entries, fallback_date):
-    """讀一組 seen 條目為 {鍵: 首次見到日期字串}。
-
-    新格式：[platform, key, "YYYY-MM-DD"]；舊格式（無 TTL 時存檔）：
-    [platform, key]，首次見到日期取檔案的 "updated" 日期，取不到
-    則取當日（視為未過期，行為與舊版一致）。
-    """
+def _load_seen_entries(entries):
+    """讀一組 seen 條目 [platform, key, "YYYY-MM-DD"] 為 {鍵: 首次見到日期字串}；格式不對的條目略過。"""
     out = {}
     for entry in entries or []:
         try:
-            if len(entry) == 3:
-                platform, key, first_seen = entry
-                seen_date = _as_date(first_seen)
-            elif len(entry) == 2:
-                platform, key = entry
-                seen_date = _as_date(fallback_date)
-            else:
-                continue
+            platform, key, first_seen = entry
+            seen_date = _as_date(first_seen)
         except (TypeError, ValueError):
             continue
         if not platform or not key:
@@ -228,7 +217,6 @@ def load_seen(data_dir: str) -> Dict:
     檔案格式：{"updated": ISO時間, "ttl_days": 8,
     "seen_ids": [[platform, id, "YYYY-MM-DD"], ...],
     "seen_titles": [[platform, title, "YYYY-MM-DD"], ...]}。
-    舊格式（無日期的二元條目）亦可讀，首次見到日期取 "updated"。
     注意：讀檔時不清理過期條目——過期判斷與重新計入計數由
     dedupe_posts_cross_day 負責；清理在 save_seen 時做。
     """
@@ -239,9 +227,8 @@ def load_seen(data_dir: str) -> Dict:
     try:
         with open(path, "r", encoding="utf-8") as f:
             data = json.load(f)
-        fallback = data.get("updated", "") if isinstance(data, dict) else ""
-        seen["seen_ids"] = _load_seen_entries(data.get("seen_ids"), fallback)
-        seen["seen_titles"] = _load_seen_entries(data.get("seen_titles"), fallback)
+        seen["seen_ids"] = _load_seen_entries(data.get("seen_ids"))
+        seen["seen_titles"] = _load_seen_entries(data.get("seen_titles"))
     except (OSError, ValueError, TypeError, AttributeError):
         return _seen_state()
     return seen
@@ -282,7 +269,7 @@ def dedupe_posts_cross_day(posts: List[Dict], seen: Dict, today=None,
                            ttl_days: int = None) -> (List[Dict], Dict):
     """跨日去重：濾掉 seen 內未過期的帖，回傳（保留帖文，更新後 seen）。
 
-    規則（第 17 號＋TTL 跟進，TTL = config.DEDUP_TTL_DAYS，現為 8 日；窗口調長時為窗口＋1）：
+    規則（TTL = config.DEDUP_TTL_DAYS，現為 8 日；窗口調長時為窗口＋1）：
     - 更新 seen 時只寫入被保留的帖（被濾掉者早已在 seen 內，無須重寫）。
     - 鍵與 dedupe_posts 一致：(platform, id) 優先，後備 (platform, title)。
     - 過期：某鍵首次見到日期與當日相差 >= TTL 日，該帖可重新計入，

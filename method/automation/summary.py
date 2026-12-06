@@ -126,16 +126,29 @@ def _quotes(f: Optional[Dict], n_each: int, n_emo: int = 0, n_st: int = 0) -> Li
     return out
 
 
+def _pl(label: Optional[str], share, a, b, an: str, bn: str) -> str:
+    """标签＋该方向占比（用户 2026-12-05：简讯加 %）：偏逃出 61%＝冲进／逃出里逃出占 61%；
+    拉锯／分歧写冲进（贪婪、看多）那一边；帖太少照写帖数、不给 %（一两帖的 100% 没意义）。"""
+    if not label or label == "样本不足" or share is None:
+        return _lab(label, a, b, an, bn)
+    r = lambda x: int(float(x) + 0.5)
+    if an in label:
+        return f"{label} {r(share)}%"
+    if bn in label:
+        return f"{label} {r(100 - float(share))}%"
+    return f"{label}（{an} {r(share)}%）"
+
+
 def _both(f: Optional[Dict]) -> str:
     if not f:
         return "—"
     e, st = f.get("emotion") or {}, f.get("stance") or {}
     c = f.get("counts") or {}
-    out = _lab(f.get("label"), c.get("rush"), c.get("flush"), "冲进", "逃出")
+    out = _pl(f.get("label"), f.get("rush_share"), c.get("rush"), c.get("flush"), "冲进", "逃出")
     if e.get("label"):
-        out += f"，情绪{_lab(e['label'], e.get('greed'), e.get('fear'), '贪婪', '恐慌')}"
+        out += f"，情绪{_pl(e['label'], e.get('greed_share'), e.get('greed'), e.get('fear'), '贪婪', '恐慌')}"
     if st.get("label"):
-        out += f"，看法{_lab(st['label'], st.get('bull'), st.get('bear'), '看多', '看空')}"
+        out += f"，看法{_pl(st['label'], st.get('bull_share'), st.get('bull'), st.get('bear'), '看多', '看空')}"
     return out
 
 
@@ -291,7 +304,7 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
     L.append("")
 
     # 简讯（用户 2026-12-05：只要态度、情绪、看法〔整体＋各板块〕、个股、警报；不要链接）
-    msg = [f"散户态度 {date}"]
+    msg = [f"散户态度 {date}（% ＝该方向占比）"]
     if al:   # 极度看多／极度看空（严格：三项都是最强一级）放最前
         msg.append("🔔 警报：" + "；".join(a.get("message", "") for a in al))
     msg.append(f"整体：{_both(fa)}")
@@ -302,7 +315,8 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
     focus = [s for s in FOCUS if s in by_sym]
     if focus:
         msg.append("个股：" + "；".join(
-            f"{s} {_lab(by_sym[s]['label'], by_sym[s].get('rush'), by_sym[s].get('flush'), '冲进', '逃出')}" for s in focus))
+            f"{s} {_pl(by_sym[s]['label'], by_sym[s].get('rush_share'), by_sym[s].get('rush'), by_sym[s].get('flush'), '冲进', '逃出')}"
+            for s in focus))
     if need_action:
         msg.append("⚠️ 提醒：" + "；".join(need_action))
     return {"date": date, "markdown": "\n".join(L),

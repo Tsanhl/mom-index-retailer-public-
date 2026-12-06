@@ -26,9 +26,8 @@ except FileNotFoundError:
         "analyzer/keywords.json 須與 rule_analyzer.py 同目錄存放。"
     ) from None
 
-# 單字中文關鍵詞的排除複合詞（2026-12-02 用戶批准，待決第 3 項）：
-# 「冲」不計 冲突／对冲／冲高 等，「追」不計 追问／追踪 等，「割」不計
-# 收割／交割 等，「亏」不計 幸亏／多亏 等。缺此鍵時不排除（向後相容）。
+# 單字中文關鍵詞的排除複合詞：「冲」不計 冲突／对冲／冲高 等，「追」不計 追问／追踪 等，
+# 「割」不計 收割／交割 等，「亏」不計 幸亏／多亏 等。
 SINGLE_CHAR_EXCLUSIONS = _KEYWORDS.get("SINGLE_CHAR_EXCLUSIONS", {})
 # 2026-12-03 情緒分與進場意欲（見 keywords.json 的 _EMOTION_NOTE）。
 EMOTION_GREED = _KEYWORDS.get("EMOTION_GREED", [])
@@ -40,18 +39,15 @@ EMOTION_SKIP_PATTERNS = [_re.compile(x) for x in _KEYWORDS.get("EMOTION_SKIP_PAT
 
 
 # ============================================================
-# 關鍵詞匹配（2026-12-02 用戶批准修正，待決第 2、3 項）
+# 關鍵詞匹配（所有關鍵詞組與情緒詞一致）
 # ============================================================
-# 舊版：小白／專業詞小寫後子串匹配，買賣詞與情緒詞區分大小寫子串匹配。
-# 問題：英文 "PE" 命中 OpenAI／people／hope（專業詞 −5，約 −16 分），
-# "all in" 命中 small investors，"Bought"／"All in" 不計買入。
-# 現規則（所有關鍵詞組與情緒詞一致）：
+# 為什麼：英文短詞直接子串匹配會誤中（"PE" 中 OpenAI／people，"all in" 中 small investors）。
 # - 含英文字母的純 ASCII 詞：不分大小寫；前面不可緊貼英文字母；
 #   詞內空格可配空格或連字號（all-in）；結尾：縮寫（全大寫，如 PE、ETF）
 #   後面不可緊貼英文字母（容許複數 s）；末詞 <= 3 字母（in、i、buy、lfg）
 #   後面不可緊貼英文字母；其餘容許詞尾變化（newbies、regretting、panicked）。
 #   中文字與數字不算英文字母，故「看PE估值」「通信ETF」照常命中。
-# - 其他詞（中文）：子串匹配，與舊版相同；單字詞先剔除排除複合詞再匹配。
+# - 其他詞（中文）：子串匹配；單字詞先剔除排除複合詞再匹配。
 import re as _re
 
 from analyzer.flow import _finditer, _negated, age_hours, classify_flow, classify_stance  # noqa: E402  (2026-12-04)

@@ -19,7 +19,6 @@ Retail Investor Motive（散户动向）— 集中設定檔
   不可再各自寫死一份。
 - 分析詞表刻意不放進來：情緒詞在 analyzer/keywords.json，態度／看法詞在
   analyzer/flow_keywords.json。
-- 2026-12-04 用戶：宝妈指数刪掉——指數權重、區間、小白分門檻、買賣子指數常數都已移除。
 """
 
 import os
@@ -176,47 +175,26 @@ DEDUP_TTL_DAYS = max(8, POST_MAX_AGE_DAYS + 1)
 DATA_KEEP_DAYS = _int_env("DATA_KEEP_DAYS", 7)
 
 # ------------------------------------------------------------------
-# 宏觀收市價對照（第 13 號，2026-12-02）：每日收市價對照標的。
-# 來源：Yahoo Finance 公開 chart 接口
-#   https://query1.finance.yahoo.com/v8/finance/chart/<symbol>
-#   （無須金鑰，附 User-Agent；query1 失敗時改試 query2 同一路徑）。
-# 選源經過：首選 Stooq 每日 CSV
-#   https://stooq.com/q/d/l/?s=<symbol>&i=d 於 2026-12-02 自 VM
-#   驗證失敗——CSV 端點 30 秒空回應、首頁連線逾時（browser.open
-#   亦因 URL 帶 & 參數無法開啟），故按任務後備規則改用 Yahoo；
-#   Yahoo 三個對照符號（^NDX／SOXX／ANT）加 VIX（^VIX）同日驗證全部 200。
-#   唯一來源為本檔 MACRO_TICKERS（舊版所引 _batch3_notes/macro_source.md
-#   不在專案內，2026-12-03 已刪引用）。
-#   Yahoo 偶有短暫 429（突發限速），collector 會逐標的容錯，
-#   單一標的失敗不影響其他標的；全部失敗時 pipeline 只記缺失。
-# 符號寫法為 Yahoo 寫法（^NDX、SOXX、ANT、^VIX）。
-# proxy：近似對照（非該板塊專屬指數）；substitute：替代對照
-#   （該公司／品種無上市價格，以其他標的代替）。note 為看板與
-#   dashboard_data.json 顯示的註明字串，必須如實寫明、不可省略。
+# 宏觀收市價對照：每組一個對照標的（Yahoo 寫法），看板「宏觀收市價對照」與私有回測都用這裡。
+# 來源：Yahoo Finance 公開 chart 接口（無須金鑰，附 User-Agent；query1 失敗時改試 query2）。
+#   Yahoo 偶有短暫 429：collector 逐標的容錯，單一標的失敗不影響其他；全部失敗時 pipeline 只記缺失。
+# note：看板與 dashboard_data.json 顯示的註明字串（有就必須如實寫明）。
 # ------------------------------------------------------------------
 MACRO_TICKERS: Dict[str, Dict] = {
     "nasdaq": {
         "symbol": "^NDX",
         "name": "纳斯达克 100 指数",
-        "proxy": False,
-        "substitute": False,
         "note": "",
     },
     "us_semis": {
         "symbol": "SOXX",
         "name": "美股半导体 ETF",
-        "proxy": False,
-        "substitute": False,
         "note": "",
     },
     "ant": {
-        # 2026-12-03：Anthropic 已於 2026-11-19 在 Nasdaq 上市（Yahoo ANT = "Anthropic, PBC"，
-        # exchangeName NMS，firstTradeDate 2026-11-19；macro dashboard 亦以 ANT 收市價作對照）。
-        # 舊版以 ^NDX 作替代對照，現改用 ANT 本身。
+        # Anthropic 於 2026-11-19 在 Nasdaq 上市（Yahoo ANT），對照其本身收市價。
         "symbol": "ANT",
         "name": "Anthropic",
-        "proxy": False,
-        "substitute": False,
         "note": "",
     },
 }
@@ -225,20 +203,18 @@ MACRO_TICKERS: Dict[str, Dict] = {
 MACRO_VIX: Dict[str, str] = {"symbol": "^VIX", "name": "VIX 恐慌指数"}
 
 # ANT 註明：get_dashboard_data() 以 "ant_macro_note" 帶出，看板宏觀區顯示。
-# 2026-12-03 起 ANT 用本身收市價（見上），註明只交代上市日，以免與舊記錄混淆。
-ANT_MACRO_NOTE = "Anthropic 于 2026-11-19 在 Nasdaq 上市（ANT），对照其本身收市价；此前记录以纳指替代"
+ANT_MACRO_NOTE = "Anthropic 于 2026-11-19 在 Nasdaq 上市（ANT），对照其本身收市价"
 
 # 宏觀取價：每標的請求逾時（秒）、標的之間停頓（秒，避免 Yahoo
 # 突發 429）、chart 查詢窗口（取最近 5 個交易日，只用最後兩日
-# 計漲跌幅）。利率暫不做（第 13 號範圍外）。
+# 計漲跌幅）。
 MACRO_TIMEOUT = 10
 MACRO_FETCH_DELAY = 0.5
 MACRO_RANGE = "5d"
 
 
 def sectors_for_dashboard() -> List[Dict]:
-    """供 dashboard_data.json 的 "sectors" 欄位：看板由此讀板塊清單，
-    不再只靠前端寫死（完整動態化屬第 11 號，見 WORKFLOW.md）。"""
+    """供 dashboard_data.json 的 "sectors" 欄位：看板由此讀板塊清單（名稱、顏色、預期來源）。"""
     return [
         {
             "key": key,

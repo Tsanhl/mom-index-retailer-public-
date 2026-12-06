@@ -117,7 +117,7 @@ def _manifest_summary(manifest):
         "started_at": manifest.get("started_at"),
         "status": manifest.get("status"),
         "total_posts": counts.get("total"),
-        # 每來源條數（第 12 號：看板運行資訊區顯示 XHS／GUBA 分拆）。
+        # 每來源條數（看板運行資訊區顯示分拆）。
         "by_source": counts.get("by_source", {}),
         "missing_sources": manifest.get("missing_sources", []),
         "guba_missing_boards": manifest.get("guba_missing_boards", {}),   # 股吧没抓到的吧（多半遇身份核实）
@@ -131,10 +131,8 @@ def _manifest_summary(manifest):
         "alerts_fired": manifest.get("alerts_fired"),
         "alerts_enabled": manifest.get("alerts_enabled"),
         "raw_file": manifest.get("raw_file"),
-        # B5：capture 映射／丟棄數；B8：金鑰只記有無、不記值。
-        "capture_dropped": manifest.get("capture_dropped", {}),
+        # 小紅書抓取檔丟棄數（無正文、日內重複、未知板塊、停用詞）。
         "capture_drop_detail": manifest.get("capture_drop_detail", {}),
-        "capture_warnings": manifest.get("capture_warnings", []),
         "guba_stats": manifest.get("guba_stats", {}),
         "keyword_yield": manifest.get("keyword_yield", {}),
         "overlap": manifest.get("overlap", {}),
@@ -145,7 +143,7 @@ def _manifest_summary(manifest):
 
 
 def run_macro_step(manifest, data_dir=DATA_DIR):
-    """第 6 步（宏觀收市價對照，2026-12-02 第 3 批 13 號）：
+    """宏觀收市價對照：
     取價 → 存 data/macro/<YYYY-MM-DD>.json；離線或取不到時只記
     缺失（manifest macro_status="missing" 及原因），絕不拋錯、
     絕不令 pipeline 失敗。回傳 (status, reason)。"""
@@ -163,19 +161,6 @@ def run_macro_step(manifest, data_dir=DATA_DIR):
     else:
         print(f"  宏觀數據缺失（不影響 pipeline）: {reason}")
     return status, reason
-
-
-def _warn_capture(manifest, source, stats):
-    """B5：capture 取代整路採集時，記下該來源只覆蓋哪些板塊。
-    例如小紅書 capture 只有 ant／us_semis，nasdaq 的 XHS 帖即為零——
-    寫入 manifest['capture_warnings']，不靜默。"""
-    covered = stats.get("sectors", [])
-    missing = [s for s in SECTOR_KEYS if s not in covered]
-    if missing:
-        msg = (f"{source} chrome_capture 只覆蓋 {covered}，"
-               f"缺 {missing}（該來源此板塊為零帖）")
-        manifest["capture_warnings"].append(msg)
-        print(f"  ⚠️ {msg}")
 
 
 def run_pipeline():
@@ -208,10 +193,8 @@ def run_pipeline():
         "keyword_yield": {},
         "flow": {},
         "overlap": {},
-        # B5：capture 映射／丟棄數（每來源）；B8：金鑰只記有無（布林值，不記值）。
-        "capture_dropped": {},
+        # 小紅書抓取檔丟棄數（分項）。
         "capture_drop_detail": {},
-        "capture_warnings": [],
     }
     stage = "collect"
     try:
@@ -236,11 +219,7 @@ def run_pipeline():
                 manifest["source_modes"]["xhs"] = "chrome_capture"
                 _crawled["xhs"] = sum(len(v) for v in xhs_data.values()) + sum(
                     _xhs_stats.get(k, 0) for k in ("dropped_unknown_sector", "dropped_empty", "deduped", "dropped_bad_keyword"))
-                manifest["capture_dropped"]["xhs"] = (
-                    _xhs_stats.get("dropped_unknown_sector", 0) + _xhs_stats.get("dropped_empty", 0)
-                    + _xhs_stats.get("deduped", 0) + _xhs_stats.get("dropped_bad_keyword", 0)
-                )
-                # 2026-12-04：分開記「無正文」（真正損失，如小紅書無標題卡片）與「日內重複」（無害）。
+                # 分開記「無正文」（真正損失，如小紅書無標題卡片）與「日內重複」（無害）。
                 manifest["capture_drop_detail"]["xhs"] = {
                     "unknown_sector": _xhs_stats.get("dropped_unknown_sector", 0),
                     "empty": _xhs_stats.get("dropped_empty", 0),
@@ -248,10 +227,9 @@ def run_pipeline():
                     "bad_keyword": _xhs_stats.get("dropped_bad_keyword", 0),
                 }
                 print(f"  使用今日 Chrome 抓取：{sum(len(v) for v in xhs_data.values())} 条"
-                      f"（丟棄 {manifest['capture_dropped']['xhs']}："
+                      f"（丟棄 {sum(manifest['capture_drop_detail']['xhs'].values())}："
                       f"無正文 {_xhs_stats.get('dropped_empty', 0)}、日內重複 {_xhs_stats.get('deduped', 0)}、"
                       f"未知板塊 {_xhs_stats.get('dropped_unknown_sector', 0)}、停用词 {_xhs_stats.get('dropped_bad_keyword', 0)}）")
-                _warn_capture(manifest, "xhs", _xhs_stats)
                 # 2026-12-05 审查：小红书中途停（多半滑块）时，有抓到的组里没抓到的搜索词要列出来（整组没抓到另记缺来源）。
                 _have = {}
                 for _s, _ps in xhs_data.items():
@@ -357,7 +335,7 @@ def run_pipeline():
         if manifest["age_window"]["dropped_total"]:
             print(f"  {POST_MAX_AGE_DAYS} 天窗口外的旧帖去掉 {manifest['age_window']['dropped_total']} 条：{_too_old}")
 
-        # ===== 跨日去重（第 17 號）：放在存 raw 之後、分析之前 =====
+        # ===== 跨日去重：放在存 raw 之後、分析之前 =====
         # raw first：raw 記當日全部採集，不因去重而缺；此處只過濾供分析
         # 的帖文。
         # 單次運行內 dedupe_posts 保持不變（仍在存 raw 之前）。
@@ -384,7 +362,7 @@ def run_pipeline():
             manifest["collection_errors"]["dedup_cross_day"] = str(e)
             print(f"  跨日去重失敗（繼續分析，不過濾）: {e}")
 
-        # 缺來源口徑統一（2026-12-03 審查待決 1 號）：看板與摘要「問題」的缺來源看去重後的帖，
+        # 缺來源口徑：看板與摘要「問題」的缺來源看去重後的帖，
         # manifest 亦改為去重後；去重前的結果另存 missing_sources_collected 供核對。
         manifest["missing_sources_collected"] = manifest["missing_sources"]
         manifest["missing_sources"] = _missing_sources(all_posts)

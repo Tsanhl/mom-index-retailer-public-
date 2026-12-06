@@ -45,7 +45,8 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("说明：3 帖同时出现在多个板块（两边都算）", md)
         self.assertNotIn("两边都算", res["message"])   # 说明不是问题
         self.assertNotIn("宝妈指数", md)   # 2026-12-04 用户：宝妈指数删掉
-        self.assertEqual(res["message"].split("\n")[:3], ["散户态度 2026-12-04", "整体：偏冲进", "美股大盘：偏冲进"])
+        self.assertEqual(res["message"].split("\n")[:3],
+                         ["散户态度 2026-12-04（% ＝该方向占比）", "整体：偏冲进 60%", "美股大盘：偏冲进 60%"])
         self.assertIn("个股：NVDA 逃出", res["message"])
         self.assertIn("⚠️ 提醒：Anthropic 缺 GUBA", res["message"])
         # 2026-12-05 用户：简讯只要态度／情绪／看法、个股、警报；不要链接，每天低命中率的词只放完整摘要
@@ -76,7 +77,7 @@ class SummaryTests(unittest.TestCase):
         d["alerts"] = [{"type": "EXTREME_BULL", "message": "整体极度看多：态度冲进、情绪贪婪、看法看多"}]
         res = summary.build(d)
         md = res["markdown"]
-        self.assertIn("**整体：偏冲进，情绪贪婪**", md)
+        self.assertIn("**整体：偏冲进 60%，情绪贪婪 80%**", md)
         self.assertIn("**贪婪**（贪婪占 80.0%）", md)
         self.assertIn("贪婪词 梭哈 4", md)
         self.assertIn("😀 贪婪 「尾盘梭哈了」", md)
@@ -84,7 +85,7 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("## 🔔 今日警报", md)
         lines = res["message"].split("\n")
         self.assertEqual(lines[1], "🔔 警报：整体极度看多：态度冲进、情绪贪婪、看法看多")   # 警报放简讯最前
-        self.assertTrue(lines[2].startswith("整体：偏冲进，情绪贪婪"))
+        self.assertTrue(lines[2].startswith("整体：偏冲进 60%，情绪贪婪 80%"))
 
     def test_daily_log_row_once_per_day(self):
         res = summary.build(DATA)
@@ -148,3 +149,13 @@ class FunnelAndMixedTest(unittest.TestCase):
         self.assertFalse(summary.mixed(same))
         self.assertFalse(summary.mixed(dict(FLOW, label="样本不足", stance={"label": "看多"})))
         self.assertFalse(summary.mixed(None))
+
+
+class PercentTest(unittest.TestCase):
+    """2026-12-05 用户：简讯加 %——标签后写该方向占比；拉锯／分歧写冲进（贪婪、看多）那边；帖太少不给 %。"""
+    def test_percent_rules(self):
+        self.assertEqual(summary._pl("偏逃出", 39.5, 18, 26, "冲进", "逃出"), "偏逃出 61%")
+        self.assertEqual(summary._pl("冲进", 77.8, 4, 1, "冲进", "逃出"), "冲进 78%")
+        self.assertEqual(summary._pl("分歧", 50.0, 3, 3, "贪婪", "恐慌"), "分歧（贪婪 50%）")
+        self.assertEqual(summary._pl("样本不足", 100.0, 1, 0, "看多", "看空"), "帖太少（看多 1 : 看空 0）")
+        self.assertEqual(summary._pl("看多", None, 0, 0, "看多", "看空"), "看多")

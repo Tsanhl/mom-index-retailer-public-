@@ -174,31 +174,6 @@ class DedupTTLTests(unittest.TestCase):
             self.assertIn(["guba", "guba_new"], ids)
             self.assertEqual(raw.get("ttl_days"), DEDUP_TTL_DAYS)
 
-    def test_old_format_seen_file_loads_with_updated_date(self):
-        """舊格式（無日期的二元條目）可讀，首次見到日期取 updated。"""
-        from datetime import date
-
-        with tempfile.TemporaryDirectory() as tmp:
-            with open(os.path.join(tmp, "dedup_seen.json"),
-                      "w", encoding="utf-8") as f:
-                json.dump({
-                    "updated": "2026-12-01T10:00:00",
-                    "seen_ids": [["guba", "guba_1"]],
-                    "seen_titles": [["guba", "黃金大漲"]],
-                }, f)
-            seen = load_seen(tmp)
-            post = _post("guba", "guba_1", "黃金大漲")
-            # updated 為 12-01，當日 12-02（相差 1 日）仍被濾。
-            kept, _ = dedupe_posts_cross_day(
-                [dict(post)], seen, today=date(2026, 12, 2))
-            self.assertEqual(len(kept), 0)
-            # 相差 TTL 日重新計入。
-            from datetime import timedelta
-            kept, _ = dedupe_posts_cross_day(
-                [dict(post)], seen, today=date(2026, 12, 1) + timedelta(days=DEDUP_TTL_DAYS))
-            self.assertEqual(len(kept), 1)
-
-
 
 if __name__ == "__main__":
     unittest.main()

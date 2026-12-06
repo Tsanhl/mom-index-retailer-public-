@@ -70,7 +70,7 @@ body {
 .voice .q { flex: 1; color: #e2e8f0; }
 .voice .q a { color: inherit; text-decoration: none; } .voice .q a:hover { text-decoration: underline; }
 .voice .m { color: #64748b; font-size: 11px; white-space: nowrap; }
-/* 运行资讯区（第 12 号） */
+/* 运行资讯区 */
 .run-info {
   background: #1e293b;
   border: 1px solid #334155;
@@ -236,8 +236,8 @@ table.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 <div class="footer">
   散户现在的态度<br>
-  <!-- 数据说明（第 12 号）：由 renderFooter 按最新记录动态填写；
-       旧 dashboard_data 无 data_notice 时显示「暂无数据说明」。 -->
+  <!-- 数据说明：由 renderFooter 按最新记录动态填写；
+       没有 data_notice 时显示「暂无数据说明」。 -->
   <span id="data-notice">加载中...</span><br>
   <span style="color:#64748b">只描述公开帖子里的散户讨论，不代表全体投资者，也不是成交、持仓或资金流数据；冲进／逃出、贪婪／恐慌按规则词分类，未经回测；不构成投资建议。</span>
 </div>
@@ -258,7 +258,7 @@ let SECTOR_COLORS = {
 };
 
 // 板块清单（名称、颜色、预期来源）：由 fetch 处以
-// data.sectors 填写；旧数据无此字段时由上述后备值组成。
+// data.sectors 填写；读不到数据时用上面的默认值。
 let SECTOR_INFO = {};
 
 
@@ -268,7 +268,7 @@ function escapeHtml(s) {
 }
 
 function renderMacro(data) {
-  // 第 13 号：宏观收市价对照区。data.macro 缺失（旧 dashboard_data、
+  // 宏观收市价对照区。data.macro 缺失（还没跑过 pipeline，
   // 或当日取价全部失败）时显示「宏观数据暂无」，不报错。
   const container = document.getElementById('macro');
   if (!container) return;
@@ -325,8 +325,8 @@ function renderMacro(data) {
 }
 
 function renderRunInfo(data) {
-  // 第 12 号：运行资讯区。run_manifest 缺失时（旧 dashboard_data，
-  // 下次运行后才出现）显示「暂无运行纪录」，不报错。
+  // 运行资讯区。run_manifest 缺失时（还没跑过 pipeline，
+  // 跑过后才出现）显示「暂无运行纪录」，不报错。
   const container = document.getElementById('run-info');
   const m = data.run_manifest;
   let html = '<h3>📋 最新运行</h3>';
@@ -405,8 +405,7 @@ function renderVoices(data) {
   container.innerHTML = header + (blocks.length ? blocks.join('') : '<div class="loading">今日暂无原声（需重跑 pipeline）</div>');
 }
 
-// 冲进／逃出（2026-12-04，用户批准）。
-// 旧 dashboard_data 无 flow 字段时各区显示「暂无」，不报错。
+// 冲进／逃出。没有 flow 字段（还没跑过 pipeline）时各区显示「暂无」，不报错。
 const FLOW_NAMES = { news: '新闻', crypto: '加密货币', education: '教程／盘点', a_share: '只谈 A 股／港股', promo: '推广／荐股' };
 const FLAG_NAMES = { leverage: '杠杆', short_bet: '做空·方向已反转', newbie: '新手', big_money: '重仓' };
 
