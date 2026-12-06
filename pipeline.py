@@ -39,9 +39,10 @@ from analyzer.rule_analyzer import (
 )
 from analyzer.report import dashboard_base, voices
 from collectors.retention import cleanup_old_data, filter_by_age
-from config import (COLLECTION_ORDER, DATA_KEEP_DAYS, DEDUP_TTL_DAYS, EXPECTED_SOURCES, POST_MAX_AGE_DAYS, SEARCH_KEYWORDS,
-                    SECTOR_KEYS, SECTOR_NAMES, SECTORS, XHS_BAD_KEYWORDS)
-from analyzer.flow import aggregate_flow, keyword_yield, overlap as post_overlap, ticker_flow, unique_results
+from config import (COLLECTION_ORDER, CRYPTO_SECTORS, DATA_KEEP_DAYS, DEDUP_TTL_DAYS, EXPECTED_SOURCES, POST_MAX_AGE_DAYS,
+                    SEARCH_KEYWORDS, SECTOR_KEYS, SECTOR_NAMES, SECTORS, TIGER_SECTORS, XHS_BAD_KEYWORDS)
+from analyzer.flow import (aggregate_flow, keyword_yield, overlap as post_overlap, post_symbols, rules_version,
+                           ticker_flow, unique_results, word_hits)
 import alerts
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
@@ -142,6 +143,13 @@ def _manifest_summary(manifest):
     }
 
 
+def _flow_brief(f):
+    """运行纪录里每组只留数字与标签（原文只在看板数据）。"""
+    return {**{k: f[k] for k in ("label", "rush_share", "counts", "did", "excluded", "last48h")},
+            "emotion": {k: f["emotion"][k] for k in ("label", "greed", "fear", "calm", "greed_share")},
+            "stance": {k: f["stance"][k] for k in ("label", "bull", "bear", "bull_share")}}
+
+
 def run_macro_step(manifest, data_dir=DATA_DIR):
     """宏觀收市價對照：
     取價 → 存 data/macro/<YYYY-MM-DD>.json；離線或取不到時只記
@@ -207,7 +215,8 @@ def run_pipeline():
         print("\n📡 第1步: 数据采集（小红书 → 股吧 → 老虎社区）")
 
         all_posts = {}
-        _crawled = {"xhs": 0, "guba": 0, "tiger": 0}   # 2026-12-05：抓回的总条数（看板「抓取总数」参考）
+        _crawled = {"xhs": 0, "guba": 0, "tiger": 0}   # 抓回的总条数（看板「抓取总数」，各组合计）
+        _crawled_crypto = {"xhs": 0, "guba": 0, "tiger": 0}   # 其中加密货币组的（整体只算美股：看板整体格要扣掉）
 
         # 小红书 — 第一来源：今日 Chrome 抓取檔（data/capture/<日>/xhs.json）。
         # 無抓取檔 → 小紅書缺來源（2026-12-04 起不再有 API 後備）。
@@ -219,6 +228,7 @@ def run_pipeline():
                 manifest["source_modes"]["xhs"] = "chrome_capture"
                 _crawled["xhs"] = sum(len(v) for v in xhs_data.values()) + sum(
                     _xhs_stats.get(k, 0) for k in ("dropped_unknown_sector", "dropped_empty", "deduped", "dropped_bad_keyword"))
+                _crawled_crypto["xhs"] = sum(n for s, n in _xhs_stats.get("rows_by_sector", {}).items() if s in CRYPTO_SECTORS)
                 # 分開記「無正文」（真正損失，如小紅書無標題卡片）與「日內重複」（無害）。
                 manifest["capture_drop_detail"]["xhs"] = {
                     "unknown_sector": _xhs_stats.get("dropped_unknown_sector", 0),
@@ -261,6 +271,7 @@ def run_pipeline():
                     _gstats = {}
                     guba_data = guba_from_capture(_grows, stats=_gstats)
                     _crawled["guba"] = len(_grows)
+                    _crawled_crypto["guba"] = sum(1 for _r in _grows if _r.get("sector") in CRYPTO_SECTORS)
                     manifest["source_modes"]["guba"] = "chrome_capture"
                     manifest["guba_stats"] = _gstats
                     manifest["guba_missing_boards"] = guba_missing_boards(_grows)
@@ -285,10 +296,11 @@ def run_pipeline():
                     all_posts[sector] = all_posts.get(sector, []) + posts
                 manifest["tiger_stats"] = dict(TIGER_LAST_STATS)
                 _crawled["tiger"] = sum(v.get("seen", 0) for v in TIGER_LAST_STATS.values())
+                _crawled_crypto["tiger"] = sum(v.get("seen", 0) for k, v in TIGER_LAST_STATS.items() if k in CRYPTO_SECTORS)
                 manifest["source_modes"]["tiger"] = "http"
                 # 2026-12-05 审查：每个代码各自接住错误，整个老虎连不上也不会抛错 → 这里数错误，记进 collection_errors。
                 _t_err = sum(v.get("errors", 0) for v in TIGER_LAST_STATS.values())
-                _t_all = sum(len(v.get("symbols", [])) for v in SECTORS.values())
+                _t_all = sum(len(v["symbols"]) for v in TIGER_SECTORS.values())
                 if _t_err:
                     manifest["collection_errors"]["tiger"] = f"{_t_err}/{_t_all} 个代码取不到（老虎社区连不上或改版）"
                     if _t_err >= _t_all:
@@ -380,20 +392,26 @@ def run_pipeline():
 
         # ===== 第3步: 态度／情绪／看法 =====
         stage = "flow"
-        print("\n🏃 第3步: 散户态度：冲进／逃出＋情绪＋看法（只计个人帖，新闻／加密货币／教程不计）")
-        # 整体：同一帖只计一次（跨板块重复帖不重算）。
+        print("\n🏃 第3步: 散户态度：冲进／逃出＋情绪＋看法（只计个人帖，新闻／教程不计；币帖只在加密货币组计）")
+        # 整体＝美股各组合并（用户 2026-12-06：整体只算美股，加密货币单独一组），同一帖只计一次。
+        _us_results = {k: v for k, v in analysis_results.items() if k not in CRYPTO_SECTORS}
+        _us_unique = unique_results(_us_results)
+        _all_flow = aggregate_flow(_us_unique, quotes=8)
+        # 漏斗（抓取总数）是各组合计，含加密货币。
         _unique = unique_results(analysis_results)
-        _all_flow = aggregate_flow(_unique, quotes=8)
+        _every = aggregate_flow(_unique) if len(_unique) != len(_us_unique) else _all_flow
         sector_views = {}
         # 2026-12-05 用户：「抓了多少帖」也给参考。抓回 → 有效（去空帖、重复、股吧资讯、窗口外）→ 今天新帖 → 有表态。
         # 小红书／老虎的新闻、教程、推广在分析时才剔除（算在「新帖」里、不算「有表态」）。
-        _c, _e, _st = _all_flow["counts"], _all_flow["emotion"], _all_flow["stance"]
+        _c, _e, _st = _every["counts"], _every["emotion"], _every["stance"]
+        _crawled_us = {k: _crawled[k] - _crawled_crypto[k] for k in _crawled}
         manifest["crawl_funnel"] = {
             "crawled": {**_crawled, "total": sum(_crawled.values())},
+            "crawled_overall": {**_crawled_us, "total": sum(_crawled_us.values())},   # 看板整体格（美股）用
             "valid": _in_window,
             "new": len(_unique),
             "seen_before": max(_in_window - len(_unique), 0),
-            "personal": _all_flow["counted"],
+            "personal": _every["counted"],
             "signals": {"attitude": _c["rush"] + _c["flush"] + _c["ask"], "emotion": _e["greed"] + _e["fear"],
                         "stance": _st["bull"] + _st["bear"]},
         }
@@ -401,29 +419,33 @@ def run_pipeline():
         print(f"  抓回 {_cf['crawled']['total']} 条（小红书 {_crawled['xhs']}／股吧 {_crawled['guba']}／老虎 {_crawled['tiger']}）"
               f" → 有效 {_cf['valid']} → 今天新帖 {_cf['new']}（另 {_cf['seen_before']} 条前几天已算过）"
               f" → 有表态：态度 {_cf['signals']['attitude']}、情绪 {_cf['signals']['emotion']}、看法 {_cf['signals']['stance']}")
-        print(f"  整体（{len(_unique)} 帖，去重后）：{_all_flow['label']}（冲进 {_all_flow['counts']['rush']}／逃出 {_all_flow['counts']['flush']}）"
+        print(f"  整体·美股（{len(_us_unique)} 帖，去重后）：{_all_flow['label']}（冲进 {_all_flow['counts']['rush']}／逃出 {_all_flow['counts']['flush']}）"
               + f"；情绪 {_all_flow['emotion']['label']}（贪婪 {_all_flow['emotion']['greed']}／恐慌 {_all_flow['emotion']['fear']}）"
               + f"；看法 {_all_flow['stance']['label']}（看多 {_all_flow['stance']['bull']}／看空 {_all_flow['stance']['bear']}）")
         for sector, results in analysis_results.items():
             _fl = aggregate_flow(results, quotes=6)
             sector_views[sector] = {"flow": _fl, "voices": voices(results)}
-            manifest["flow"][sector] = {**{k: _fl[k] for k in ("label", "rush_share", "counts", "did", "excluded", "last48h")},
-                                         "emotion": {k: _fl["emotion"][k] for k in ("label", "greed", "fear", "calm", "greed_share")},
-                                         "stance": {k: _fl["stance"][k] for k in ("label", "bull", "bear", "bull_share")}}
+            manifest["flow"][sector] = _flow_brief(_fl)
+            # 子项（加密货币组的 BTC、ETH；用户 2026-12-06）：提到该代码的帖另算一份，带自己的原文。
+            _subs = SECTORS.get(sector, {}).get("subsections") or []
+            if _subs:
+                sector_views[sector]["subs"] = {
+                    sym: aggregate_flow([r for r in results if sym in post_symbols(r)], quotes=6) for sym in _subs}
+                manifest["flow"][sector]["subs"] = {sym: _flow_brief(v) for sym, v in sector_views[sector]["subs"].items()}
             print(f"  {SECTOR_NAMES.get(sector, sector):6s} {_fl['label']}（冲进 {_fl['counts']['rush']}／逃出 {_fl['counts']['flush']}"
                   f"／犹豫 {_fl['counts']['ask']}；已做：冲 {_fl['did']['rush']} 逃 {_fl['did']['flush']}；不计 {sum(_fl['excluded'].values())}）"
                   f"；情绪 {_fl['emotion']['label']}（贪婪 {_fl['emotion']['greed']}／恐慌 {_fl['emotion']['fear']}）"
                   f"；看法 {_fl['stance']['label']}（看多 {_fl['stance']['bull']}／看空 {_fl['stance']['bear']}）")
-        manifest["flow"]["_all"] = {**{k: _all_flow[k] for k in ("label", "rush_share", "counts", "did", "excluded", "last48h")},
-                                    "emotion": {k: _all_flow["emotion"][k] for k in ("label", "greed", "fear", "calm", "greed_share")},
-                                    "stance": {k: _all_flow["stance"][k] for k in ("label", "bull", "bear", "bull_share")}}
-        from config import SECTORS as _SECT
-        _named = [sym for v in _SECT.values() for sym in v.get("symbols", []) if not sym.startswith("^")]
+        manifest["flow"]["_all"] = _flow_brief(_all_flow)
+        _named = [sym for v in SECTORS.values() for sym in v.get("symbols", []) if not sym.startswith("^")]
         _tickers = ticker_flow(analysis_results, named=_named)
+        # 点名个股（回测按个股对照各自收市用）：只留数字与标签。
+        manifest["tickers"] = {t["symbol"]: {k: t[k] for k in ("label", "rush_share", "rush", "flush", "emotion", "stance")}
+                               for t in _tickers if t["named"]}
+        manifest["rule_version"] = rules_version()
         _kw_yield = keyword_yield(analysis_results)
         # 标出不在现行搜索词表里的词（如同日早前抓取用的旧词），看板与摘要另行标示。
-        from config import SEARCH_KEYWORDS as _SK
-        _cur = {w for ws in _SK.get("xiaohongshu", {}).values() for w in ws}
+        _cur = {w for ws in SEARCH_KEYWORDS.get("xiaohongshu", {}).values() for w in ws}
         for _k in _kw_yield:
             _k["current"] = _k["source"] != "XHS" or _k["keyword"] in _cur
         manifest["keyword_yield"] = _kw_yield
@@ -459,6 +481,7 @@ def run_pipeline():
         dashboard["flow_all"] = _all_flow
         dashboard["ticker_flow"] = _tickers
         dashboard["keyword_yield"] = _kw_yield
+        dashboard["word_hits"] = word_hits(analysis_results)   # 每日 logging 用；公开版不带（publish_public）
         dashboard["overlap"] = manifest["overlap"]
         dashboard["run_manifest"] = _manifest_summary(manifest)
         os.makedirs(DATA_DIR, exist_ok=True)
@@ -472,7 +495,7 @@ def run_pipeline():
         # ===== 总结 =====
         print("\n" + "=" * 65)
         print("   ✅ 分析完成!")
-        print(f"   整体：{_all_flow['label']}，情绪{_all_flow['emotion']['label']}，看法{_all_flow['stance']['label']}")
+        print(f"   整体（美股）：{_all_flow['label']}，情绪{_all_flow['emotion']['label']}，看法{_all_flow['stance']['label']}")
         for sector, v in sector_views.items():
             f = v["flow"]
             print(f"   {SECTOR_NAMES.get(sector, sector)}：{f['label']}，情绪{f['emotion']['label']}，看法{f['stance']['label']}")

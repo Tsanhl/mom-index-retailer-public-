@@ -1,3 +1,4 @@
+"""公开框架：数据说明写明真实来源、前端不载外部脚本、仓库里没有私人档。"""
 import json
 import unittest
 from pathlib import Path
@@ -14,8 +15,7 @@ class PublicFrameworkTests(unittest.TestCase):
         dashboard = json.loads((ROOT / "data" / "dashboard_data.json").read_text(encoding="utf-8"))
         self.assertIn("真实", dashboard["data_notice"])
         self.assertIn("不构成投资建议", dashboard["data_notice"])
-        # xhs_posts.json 已於第 1 批停用並刪除（看板從未讀取它）：
-        # 存在即屬舊檔殘留，不應再要求它存在且為空陣列。
+        # xhs_posts.json、frontend/data 是已删的旧档，不应再出现。
         self.assertFalse((ROOT / "data" / "xhs_posts.json").exists())
         self.assertFalse((ROOT / "frontend" / "data").exists())
 

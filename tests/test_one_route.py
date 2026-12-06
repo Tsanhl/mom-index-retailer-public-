@@ -52,5 +52,41 @@ class OneRouteTests(unittest.TestCase):
         self.assertNotIn("usNVDA", miss["us_semis"])
 
 
+class CaptureCollectorTests(unittest.TestCase):
+    def test_load_capture_xhs(self):
+        # 2026-12-04：X 已移除，capture 只剩小紅書（xhs）。
+        from collectors import capture_collector as cc
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, "capture", "2026-12-03"))
+            rows = [{"sector": "ant", "keyword": "Anthropic股票", "id": "1", "title": "ANT 梭哈了", "likes": "1.2万", "author": "a1"},
+                    {"sector": "ant", "keyword": "ANT股票", "id": "1", "title": "ANT 梭哈了"},
+                    {"sector": "ant", "keyword": "ANT股票", "id": "2", "title": ""},
+                    {"sector": "bogus", "keyword": "x", "id": "3", "title": "t"},
+                    {"sector": "nasdaq", "keyword": "纳指", "id": "abd", "title": "没赞的帖", "likes": "Like"},
+                    {"sector": "ant", "keyword": "ANT清仓", "id": "9", "title": "宣宣清仓福袋~"}]
+            with open(os.path.join(d, "capture", "2026-12-03", "xhs.json"), "w", encoding="utf-8") as f:
+                json.dump({"rows": rows}, f, ensure_ascii=False)
+            self.assertTrue(cc.has_capture("xhs", "2026-12-03", d))
+            self.assertFalse(cc.has_capture("x", "2026-12-03", d))
+            st = {}
+            out = cc.load_capture("xhs", "2026-12-03", d, stats=st)
+        # bogus 丟棄、無標題丟棄，數目記入 stats（舊 nvda→us_semis 映射已於 2026-12-04 刪）。
+        self.assertEqual(sorted(out), ["ant", "nasdaq"])
+        self.assertEqual(len(out["ant"]), 1)
+        self.assertEqual(out["ant"][0]["found_keywords"], ["Anthropic股票", "ANT股票"])
+        # 停用词（config.XHS_BAD_KEYWORDS，如 ANT清仓 多是购物帖）的列丢弃并计数。
+        by_sector = st.pop("rows_by_sector")
+        self.assertEqual(sum(by_sector.values()), 6)                      # 各组抓回列数（整体扣加密货币组用）
+        self.assertEqual(by_sector["bogus"], 1)
+        self.assertEqual(st, {"rows_total": 6, "dropped_unknown_sector": 1,
+                              "dropped_empty": 1, "dropped_bad_keyword": 1, "deduped": 1,
+                              "sectors": ["ant", "nasdaq"]})
+        p = out["ant"][0]
+        self.assertEqual((p["id"], p["source_mark"], p["likes"], p["author"]),
+                         ("xhs_1", "XHS", 12000, "a1"))
+        self.assertEqual(out["nasdaq"][0]["likes"], 0)
+        self.assertEqual(p["url"], "https://www.xiaohongshu.com/explore/1")
+
+
 if __name__ == "__main__":
     unittest.main()

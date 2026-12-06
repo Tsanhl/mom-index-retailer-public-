@@ -1,6 +1,6 @@
 """冲进／逃出分类（2026-12-04，用户批准）。
 
-用户问题：散户是在冲进（rush in）还是逃出（flush out）美股和个别代码？
+用户问题：散户是在冲进（rush in）还是逃出（flush out）美股、加密货币和个别代码？
 
 每帖分为：
   rush   冲进：加仓、梭哈、满仓、上车、抄底了、买了……（did＝已做）；想买、准备抄底……（want＝想做）
@@ -8,22 +8,25 @@
   ask    犹豫：还能买吗、要不要卖、该不该割……（问，未做）
   mixed  同一帖冲进与逃出一样多（如「卖了 A 买了 B」）
   none   无买卖动作
-另有 excluded（不计）：news 新闻／机构、crypto 加密货币（未提美股代码）、education 教学／回测。
+另有 excluded（不计）：news 新闻／机构、crypto 加密货币（美股组里没提美股代码的币帖；加密货币组照算）、
+off_topic 加密货币组里没提币的帖（小红书模糊搜索带回来的美股、杂谈帖）、education 教学／回测。
 
 先后：did > ask > want。词表在 analyzer/flow_keywords.json。
 否定：命中词前 3 字内有「没／不／别／还好没……」即不算（「还好没抄底」「我没追」）。
 强度：did 2、want 1、ask 0；用杠杆产品（TQQQ、SOXL、期权…）+1；大额（全仓、梭哈、压岁钱、10w…）+1。
 """
+import hashlib
 import json
 import os
 import re
 import sys
+from collections import Counter
 from datetime import datetime
 from typing import Dict, Iterable, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from collectors.common import cn_to_local
-from analyzer.symbols import extract_symbols  # noqa: E402
+from analyzer.symbols import CRYPTO_TICKERS, canonical, extract_symbols  # noqa: E402
 
 _PATH = os.path.join(os.path.dirname(__file__), "flow_keywords.json")
 with open(_PATH, encoding="utf-8") as _f:
@@ -117,7 +120,7 @@ def age_hours(published_at: str, collected_at: str = "", china_time: bool = Fals
     return None
 
 
-def classify_flow(text: str, platform: str = "") -> Dict:
+def classify_flow(text: str, platform: str = "", crypto_ok: bool = False, need_crypto: bool = False) -> Dict:
     """一帖的冲进／逃出分类。回传 dict：flow、stage、strength、hits、flags、excluded。"""
     t = " ".join((text or "").split())
     out = {"flow": "none", "stage": "", "strength": 0, "hits": [], "flags": [], "excluded": ""}
@@ -132,19 +135,27 @@ def classify_flow(text: str, platform: str = "") -> Dict:
     ask = _hits("ASK", t, check_neg=False)
     rush_want, flush_want = _hits("RUSH_WANT", t), _hits("FLUSH_WANT", t_act)
     first_person = bool(_any("FIRST_PERSON", t))
-    # 单独的「抄底」「梭哈」只在本人说时才算（用户 2026-12-04）：「抄底的思考」是内容帖，「这波我抄底」才算。
+    # 单独的「抄底」「梭哈」「上车」「定投」「做多」只在本人说时才算（用户 2026-12-04／12-06）：「抄底的思考」是内容帖，
+    # 「这波我抄底」才算；「做空做多信手拈来」这类并列先遮掉（t_act）。
     if first_person:
-        rush_want += [h for h in _hits("RUSH_WANT_SELF", t) if h not in rush_want]
+        rush_want += [h for h in _hits("RUSH_WANT_SELF", t_act) if h not in rush_want]
     # 做空（2026-12-04）：「开始空Ant」「空一波」直接算逃出；「空单平了」直接算冲进（不再反转）。
     short_open, short_close = _hits("SHORT_OPEN", t_act), _hits("SHORT_CLOSE", t_act)
     symbols = extract_symbols(t)
 
-    # 不计：推广／荐股帖（不论第一人称；2026-12-05「以上是昨晚的减仓提醒…设为星标」）、加密货币（未提美股代码）、
+    # 不计：推广／荐股帖（不论第一人称；2026-12-05「以上是昨晚的减仓提醒…设为星标」）、
+    # 加密货币（crypto_ok＝加密货币组照算；美股组里没提美股代码的币帖不计）、
     # 新闻／机构（无第一人称、无提问）、教学（无第一人称动作）。
     if _any("PROMO", t):
         out["excluded"] = "promo"
         return out
-    if _any("CRYPTO", t) and not symbols:
+    # 币帖＝提到 BTC／ETH（symbols 认名字）或币圈泛称、其他币（CRYPTO 词表）。
+    coin = bool(_any("CRYPTO", t) or symbols & CRYPTO_TICKERS)
+    # 加密货币组的小红书帖要真的提到币（用户 2026-12-06：「纳指大跌，继续加仓」不是币帖）。
+    if need_crypto and not coin:
+        out["excluded"] = "off_topic"
+        return out
+    if not crypto_ok and coin and not (symbols - CRYPTO_TICKERS):
         out["excluded"] = "crypto"
         return out
     if platform != "guba" and _any("NEWS", t) and not first_person and not ask:
@@ -568,10 +579,19 @@ def aggregate_stance(results: Iterable, quotes: int = 3) -> Dict:
 def _board_symbol(r) -> Optional[str]:
     kw = getattr(r, "keyword", "") or ""
     if getattr(r, "platform", "") == "guba" and kw.startswith("us"):
-        return kw[2:].upper()
+        return canonical(kw[2:])
     if getattr(r, "platform", "") == "tiger" and kw:  # 老虎社区：抓自哪个代码的讨论页
-        return kw.upper()
+        return canonical(kw)
     return None
+
+
+def post_symbols(r) -> set:
+    """帖提到的代码，加上股吧／老虎帖所在的吧或页的代码（币的 ETF 已算到币上）。"""
+    syms = set(extract_symbols(getattr(r, "text", "") or getattr(r, "title", "")))
+    b = _board_symbol(r)
+    if b:
+        syms.add(b)
+    return syms
 
 
 def ticker_flow(results_by_sector: Dict[str, Iterable], min_posts: int = 3, limit: int = 12,
@@ -588,11 +608,7 @@ def ticker_flow(results_by_sector: Dict[str, Iterable], min_posts: int = 3, limi
             if pid in seen or getattr(r, "flow_excluded", ""):
                 continue
             seen.add(pid)
-            syms = set(extract_symbols(getattr(r, "text", "") or getattr(r, "title", "")))
-            b = _board_symbol(r)
-            if b:
-                syms.add(b)
-            for s in syms:
+            for s in post_symbols(r):
                 per.setdefault(s, []).append(r)
     out = []
     for sym, rs in per.items():
@@ -644,6 +660,42 @@ def keyword_yield(results_by_sector: Dict[str, Iterable]) -> List[Dict]:
         out.append(d)
     out.sort(key=lambda d: (d["source"], d["sector"], -d["yield_pct"]))
     return out
+
+
+# 词表周检全表（method/automation/keyword_review.py）：每类列哪些词表、怎么叫。
+WORD_LISTS = {
+    "态度": [("RUSH_DID", "已冲进"), ("RUSH_WANT", "想冲进"), ("RUSH_WANT_SELF", "想冲进（本人说才算）"),
+             ("FLUSH_DID", "已逃出"), ("FLUSH_WANT", "想逃出／正在承受"), ("ASK", "犹豫（问）"),
+             ("SHORT_OPEN", "开空（算逃出）"), ("SHORT_CLOSE", "平空（算冲进）")],
+    "看法": [("STANCE_BULL", "看多"), ("STANCE_BEAR", "看空")],
+    "情绪": [("EMOTION_GREED", "贪婪"), ("EMOTION_FEAR", "恐慌")],
+}
+
+
+def word_hits(results_by_sector: Dict[str, Iterable]) -> Dict[str, Dict[str, int]]:
+    """每个词命中几帖（同帖只算一次；垃圾帖、不计的帖不算）：态度＝冲进／逃出／犹豫词，看法＝看多／看空词，
+    情绪＝贪婪／恐慌词（只算个人帖，同情绪汇总）。每日 logging 记最常见的词，每周周检列全表（含 0 次的词）。"""
+    out = {"态度": Counter(), "看法": Counter(), "情绪": Counter()}
+    for r in unique_results(results_by_sector):
+        if getattr(r, "level", "") == "垃圾帖" or getattr(r, "flow_excluded", ""):
+            continue
+        out["态度"].update(set(getattr(r, "flow_hits", []) or []))
+        out["看法"].update(set(getattr(r, "stance_hits", []) or []))
+        if _personal(r):
+            out["情绪"].update(set((getattr(r, "greed_hits", []) or []) + (getattr(r, "fear_hits", []) or [])))
+    return {k: dict(v.most_common()) for k, v in out.items()}
+
+
+RULE_FILES = ("flow_keywords.json", "keywords.json", "flow.py", "rule_analyzer.py", "symbols.py")
+
+
+def rules_version() -> str:
+    """词表与分类代码的指纹（sha1 前 8 位）。回测每行记下，改词前后的信号可以分开看。"""
+    h = hashlib.sha1()
+    for name in RULE_FILES:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), "rb") as f:
+            h.update(f.read())
+    return h.hexdigest()[:8]
 
 
 def overlap(posts_by_sector: Dict[str, List[Dict]]) -> Dict:

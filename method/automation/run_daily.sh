@@ -1,7 +1,7 @@
 #!/bin/bash
 # 每日唯一路线的后半段（前半段＝Claude 排程任务在 Chrome 抓小红书、股吧，见 method/automation.md）：
-#   pipeline（读今日抓取档＋老虎 HTTP）→ 满 7 天跑一次搜索词周检 →（本机有回测资料夹时）回测记录／周报
-#   → 公开看板导出（只在原仓库）→ 摘要＋简讯（发到用户选的地方）＋logging 记「每日运行检查」→ 确保看板服务在跑。
+#   pipeline（读今日抓取档＋老虎 HTTP）→（本机有回测资料夹时）回测记录 → 满 7 天一次每周总检（回测周报＋搜索词与词表周检）
+#   → 公开看板导出（只在原仓库）→ 摘要＋简讯（发到用户选的地方）＋logging 记「每日运行检查」「每日搜索词与词表」→ 确保看板服务在跑。
 # 非致命失败写进简讯「问题」；最后一行印到 stdout 给排程任务看。
 # 没有今日抓取档的来源会记缺来源（不补、不回退）。失败也发简讯、记 logging。
 # 用法：bash method/automation/run_daily.sh [--no-open]
@@ -38,22 +38,13 @@ fail() {  # $1 哪一步  $2 退出码
 PROBLEMS=()
 SUM_ARGS=()
 
-# 搜索词周检（用户 2026-12-04：每周）：距上次满 7 天跑一次；只出报告、记 logging，换词要用户同意。
+# 每周总检（用户 2026-12-06：回测＋搜索词＋词表全表同一天出）：距上次搜索词周检满 7 天跑一次，
+# 同日重跑会刷新。先跑回测（私有），搜索词周检报告开头才带得到回测那一句。只出报告、记 logging；换词、改规则要用户同意。
 LAST_REVIEW="$(ls method/automation/keyword_reviews/*.md 2>/dev/null | sort | tail -1 | xargs -n1 basename 2>/dev/null | cut -c1-10)"
-DUE=1
-if [ -n "$LAST_REVIEW" ]; then
+WEEKLY=1
+if [ -n "$LAST_REVIEW" ] && [ "$LAST_REVIEW" != "$DAY" ]; then
   AGE=$(( ( $(date +%s) - $(date -j -f %F "$LAST_REVIEW" +%s 2>/dev/null || echo 0) ) / 86400 ))
-  [ "$AGE" -lt 7 ] && DUE=0
-fi
-if [ "$DUE" -eq 1 ]; then
-  if "$PY" method/automation/keyword_review.py --log >> "$LOG" 2>&1; then SUM_ARGS+=(--weekly)
-  else
-    echo "搜索词周检失败（不影响今日结果）" >> "$LOG"
-    PROBLEMS+=("搜索词周检失败（keyword_review.py，看 method/automation/logs/$DAY.log）")
-    "$PY" method/automation/logbook.py "$DAY" "搜索词周检失败" "：keyword_review.py 出错（今日结果照出）" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/keyword_review.py" >> "$LOG" 2>&1
-  fi
-elif [ -f "method/automation/keyword_reviews/$DAY.md" ]; then
-  SUM_ARGS+=(--weekly)   # 同日重跑：今天已有周检报告，简讯照带那一句
+  [ "$AGE" -lt 7 ] && WEEKLY=0
 fi
 
 # 回测记录（私有，只在本机；公开版没有这个资料夹）：每天记下态度／情绪／看法＋收市，每周比对实际涨跌。
@@ -62,10 +53,21 @@ if [ -f "$BT" ]; then
   if ! "$PY" "$BT" record >> "$LOG" 2>&1; then
     PROBLEMS+=("回测记录失败（看 method/automation/logs/$DAY.log）")
   fi
-  if ! "$PY" "$BT" weekly --if-due >> "$LOG" 2>&1; then
-    PROBLEMS+=("回测周报失败（看 method/automation/logs/$DAY.log）")
+  if [ "$WEEKLY" -eq 1 ]; then
+    if ! "$PY" "$BT" weekly >> "$LOG" 2>&1; then
+      PROBLEMS+=("回测周报失败（看 method/automation/logs/$DAY.log）")
+    fi
+    [ -f "method/backtest recording/weekly/$DAY.note.txt" ] && SUM_ARGS+=(--note "method/backtest recording/weekly/$DAY.note.txt")
   fi
-  [ -f "method/backtest recording/weekly/$DAY.note.txt" ] && SUM_ARGS+=(--note "method/backtest recording/weekly/$DAY.note.txt")
+fi
+
+if [ "$WEEKLY" -eq 1 ]; then
+  if "$PY" method/automation/keyword_review.py --log >> "$LOG" 2>&1; then SUM_ARGS+=(--weekly)
+  else
+    echo "搜索词周检失败（不影响今日结果）" >> "$LOG"
+    PROBLEMS+=("搜索词周检失败（keyword_review.py，看 method/automation/logs/$DAY.log）")
+    "$PY" method/automation/logbook.py "$DAY" "搜索词周检失败" "：keyword_review.py 出错（今日结果照出）" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/keyword_review.py" >> "$LOG" 2>&1
+  fi
 fi
 
 # 公开看板（GitHub Pages，用户 2026-12-05）：导出去掉原话的数据到 docs/，只提交 docs/ 并推送（只在原仓库）。

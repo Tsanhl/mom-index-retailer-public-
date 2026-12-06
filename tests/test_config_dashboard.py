@@ -1,25 +1,39 @@
-"""第 2 批修復測試（6 至 10 號）：集中設定、看板數據結構、前端容錯。
-全部用 mock／臨時目錄，不觸發真實採集。（2026-12-04 用戶：宝妈指数刪掉——指數公式與歷史的測試已移除。）
-"""
+"""集中设定（config.py 是唯一来源）、看板数据结构与前端容错、本机看板服务只绑 127.0.0.1、
+警报与去重有效期的默认值。全部用 mock／临时目录，不触发真实采集。"""
 import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.error
+import urllib.request
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import config
-from analyzer import report
+import config  # noqa: E402
+from analyzer import report  # noqa: E402
 
 
 class ConfigSingleSourceTests(unittest.TestCase):
     def test_sector_names_single_source(self):
         self.assertEqual(list(config.SECTOR_NAMES), list(config.SECTORS))
-        self.assertEqual(list(config.SECTORS), ["nasdaq", "us_semis", "ant"])  # 2026-12-03 美股聚焦：大盘／半导体／Anthropic
+        self.assertEqual(list(config.SECTORS), ["nasdaq", "us_semis", "ant", "crypto"])
+
+    def test_crypto_sector(self):
+        # 用户 2026-12-06：加密货币一组，BTC、ETH 两个子项
+        self.assertEqual(config.SECTORS["crypto"]["symbols"], ["BTC", "ETH"])
+        self.assertEqual(config.CRYPTO_SECTORS, {"crypto"})
+        self.assertEqual(config.GUBA_SECTORS["crypto"]["boards"], ["usIBIT"])
+        self.assertEqual(config.TIGER_SECTORS["crypto"]["symbols"], ["BTC", "ETH", "IBIT", "ETHA"])
+        self.assertEqual(config.TIGER_SECTORS["nasdaq"]["symbols"], ["SPY", "QQQ"])   # 没设 tiger_symbols：symbols 去掉指数
+        self.assertEqual(config.MACRO_TICKERS["crypto"]["symbol"], "BTC-USD")
+        self.assertEqual(len(config.SEARCH_KEYWORDS["xiaohongshu"]["crypto"]), 10)
 
     def test_expected_sources_from_config(self):
         import pipeline
@@ -41,7 +55,7 @@ class ConfigSingleSourceTests(unittest.TestCase):
         # 2026-12-04：只有小紅書用搜尋詞（股吧按代碼分吧）。
         self.assertEqual(list(config.SEARCH_KEYWORDS), ["xiaohongshu"])
         kw = config.SEARCH_KEYWORDS["xiaohongshu"]
-        self.assertEqual(list(kw), ["nasdaq", "us_semis", "ant"])
+        self.assertEqual(list(kw), list(config.SECTORS))
         self.assertIn("加仓纳指", kw["nasdaq"])
         self.assertIn("半导体抄底", kw["us_semis"])
 
@@ -114,7 +128,7 @@ class DashboardHtmlTests(unittest.TestCase):
 
 
 class DashboardDynamicTests(unittest.TestCase):
-    """第 11／12 號：看板動態化與運行資訊。"""
+    """看板动态化与运行资讯。"""
 
     def setUp(self):
         self.html = (ROOT / "frontend" / "dashboard.html").read_text(encoding="utf-8")
@@ -170,7 +184,7 @@ class AuditFollowUpTests(unittest.TestCase):
                      "xhs_playwright.py", "anti_detection.py"):
             self.assertFalse((ROOT / "collectors" / name).exists(), name)
 
-    def test_gitignore_covers_batch1_derived_files(self):
+    def test_gitignore_covers_local_data(self):
         # 2026-12-06：.gitignore 以整个 data/ 排除；这里查 git 实际是否忽略，不查逐行写法。
         import subprocess
         for name in ("data/run_manifest.json", "data/run_manifest_history.jsonl", "data/alerts_latest.json",
@@ -183,6 +197,50 @@ class AuditFollowUpTests(unittest.TestCase):
         self.assertNotIn("明日再做，現已暫停", text)
         self.assertNotIn("backup-ant-group/", text)
         self.assertNotIn("X（明日）", text)
+
+
+class ServerTests(unittest.TestCase):
+    def test_binds_localhost_without_cors(self):
+        from frontend import server
+        env = {k: v for k, v in os.environ.items() if k != "MOTIVE_HOST"}
+        with patch.dict(os.environ, env, clear=True):
+            httpd = server.make_server(0)
+        try:
+            self.assertEqual(httpd.server_address[0], "127.0.0.1")
+            t = threading.Thread(target=httpd.serve_forever, daemon=True)
+            t.start()
+            port = httpd.server_address[1]
+            with urllib.request.urlopen(f"http://127.0.0.1:{port}/dashboard.html", timeout=5) as r:
+                self.assertEqual(r.status, 200)
+                self.assertIsNone(r.headers.get("Access-Control-Allow-Origin"))
+            # 2026-12-05 审查：刚下载的副本还没跑过 pipeline，data/ 是空的 → 404 才对；有档时要 200。
+            if os.path.exists(os.path.join(server.DATA_DIR, "dashboard_data.json")):
+                with urllib.request.urlopen(f"http://127.0.0.1:{port}/data/dashboard_data.json", timeout=5) as r:
+                    self.assertEqual(r.status, 200)
+            else:
+                with self.assertRaises(urllib.error.HTTPError) as cm:
+                    urllib.request.urlopen(f"http://127.0.0.1:{port}/data/dashboard_data.json", timeout=5)
+                self.assertEqual(cm.exception.code, 404)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+
+class DefaultsTest(unittest.TestCase):
+    def _py(self, code, **env):
+        e = {k: v for k, v in os.environ.items() if k not in ("ALERTS_ENABLED", "POST_MAX_AGE_DAYS")}
+        e.update(env)
+        return subprocess.run([sys.executable, "-c", code], cwd=ROOT, env=e, capture_output=True, text=True).stdout.strip()
+
+    def test_alerts_on_by_default_and_off_with_zero(self):
+        # .env 若写了 ALERTS_ENABLED 会覆盖默认：这里只验「环境变量为 0 → 关」与源码默认值是 1
+        self.assertEqual(self._py("import alerts; print(alerts.ALERTS_ENABLED)", ALERTS_ENABLED="0"), "False")
+        with open(os.path.join(ROOT, "alerts.py"), encoding="utf-8") as f:
+            self.assertIn('os.environ.get("ALERTS_ENABLED", "1")', f.read())
+
+    def test_dedup_ttl_longer_than_window(self):
+        self.assertEqual(self._py("import config; print(config.DEDUP_TTL_DAYS)", POST_MAX_AGE_DAYS="10"), "11")
+        self.assertEqual(self._py("import config; print(config.DEDUP_TTL_DAYS)", POST_MAX_AGE_DAYS="7"), "8")
 
 
 if __name__ == "__main__":

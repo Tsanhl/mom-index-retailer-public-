@@ -1,11 +1,19 @@
-"""每日摘要（method/automation/summary.py，2026-12-04）。"""
+"""每日摘要（method/automation/summary.py）与每日运行脚本（method/automation/run_daily.sh）。"""
+import contextlib
 import importlib.util
+import io
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+
 spec = importlib.util.spec_from_file_location("summary", ROOT / "method" / "automation" / "summary.py")
 summary = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(summary)
@@ -34,7 +42,7 @@ class SummaryTests(unittest.TestCase):
     def test_sections_and_order(self):
         res = summary.build(DATA)
         md = res["markdown"]
-        for h in ("# 散户现在的态度（今天最新）", "## 一句话", "## 1. 整体", "## 2. 各板块", "## 3. 个股", "## 4. 问题",
+        for h in ("# 散户现在的态度（今天最新）", "## 一句话", "## 1. 整体（美股）", "## 2. 各板块", "## 3. 个股", "## 4. 问题",
                   ):
             self.assertIn(h, md)
         self.assertLess(md.index("| NVDA ★"), md.index("| TSLA"))   # 点名个股排前
@@ -46,7 +54,7 @@ class SummaryTests(unittest.TestCase):
         self.assertNotIn("两边都算", res["message"])   # 说明不是问题
         self.assertNotIn("宝妈指数", md)   # 2026-12-04 用户：宝妈指数删掉
         self.assertEqual(res["message"].split("\n")[:3],
-                         ["散户态度 2026-12-04（% ＝该方向占比）", "整体：偏冲进 60%", "美股大盘：偏冲进 60%"])
+                         ["散户态度 2026-12-04（% ＝该方向占比）", "整体（美股）：偏冲进 60%", "美股大盘：偏冲进 60%"])
         self.assertIn("个股：NVDA 逃出", res["message"])
         self.assertIn("⚠️ 提醒：Anthropic 缺 GUBA", res["message"])
         # 2026-12-05 用户：简讯只要态度／情绪／看法、个股、警报；不要链接，每天低命中率的词只放完整摘要
@@ -77,7 +85,7 @@ class SummaryTests(unittest.TestCase):
         d["alerts"] = [{"type": "EXTREME_BULL", "message": "整体极度看多：态度冲进、情绪贪婪、看法看多"}]
         res = summary.build(d)
         md = res["markdown"]
-        self.assertIn("**整体：偏冲进 60%，情绪贪婪 80%**", md)
+        self.assertIn("**整体（美股）：偏冲进 60%，情绪贪婪 80%**", md)
         self.assertIn("**贪婪**（贪婪占 80.0%）", md)
         self.assertIn("贪婪词 梭哈 4", md)
         self.assertIn("😀 贪婪 「尾盘梭哈了」", md)
@@ -85,7 +93,7 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("## 🔔 今日警报", md)
         lines = res["message"].split("\n")
         self.assertEqual(lines[1], "🔔 警报：整体极度看多：态度冲进、情绪贪婪、看法看多")   # 警报放简讯最前
-        self.assertTrue(lines[2].startswith("整体：偏冲进 60%，情绪贪婪 80%"))
+        self.assertTrue(lines[2].startswith("整体（美股）：偏冲进 60%，情绪贪婪 80%"))
 
     def test_daily_log_row_once_per_day(self):
         res = summary.build(DATA)
@@ -99,8 +107,105 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("**未修**", s)
 
 
-if __name__ == "__main__":
-    unittest.main()
+class SubsectionTest(unittest.TestCase):
+    """用户 2026-12-06：加密货币组下各列 BTC、ETH，带占比；原文按子项列。"""
+    def test_btc_eth_lines(self):
+        import copy
+        d = copy.deepcopy(DATA)
+        btc = dict(FLOW, label="逃出", rush_share=20.0, rush_quotes=[dict(Q, text="比特币加仓了")])
+        d["latest"]["sectors"]["crypto"] = {"flow": FLOW, "subs": {"BTC": btc, "ETH": {"label": "样本不足", "counts": {}}}}
+        d["sectors"].append({"key": "crypto", "name": "加密货币"})
+        res = summary.build(d)
+        lines = res["message"].splitlines()
+        i = lines.index(next(l for l in lines if l.startswith("加密货币：")))
+        self.assertTrue(lines[i + 1].startswith("  · BTC：逃出 80%"))
+        self.assertTrue(lines[i + 2].startswith("  · ETH："))
+        md = res["markdown"]
+        self.assertIn("#### 加密货币 · BTC", md)
+        self.assertIn("比特币加仓了", md[md.index("#### 加密货币 · BTC"):])
+
+
+class SummaryExtrasTest(unittest.TestCase):
+    DATA = {"latest": {"date": "2026-12-05", "sectors": {}}, "sectors": [{"key": "nasdaq", "name": "美股大盘"}],
+            "flow_all": {"label": "偏冲进", "counts": {"rush": 6, "flush": 4}},
+            "alerts": [{"message": "NVDA极度看多"}],
+            "run_manifest": {"run_id": "r", "xhs_missing_keywords": {"nasdaq": ["纳指抄底", "美股清仓"]},
+                             "crawl_funnel": {"crawled": {"total": 10}, "new": 5, "signals": {"attitude": 2}}}}
+
+    def test_alert_first_missing_keywords_and_funnel_in_message(self):
+        res = summary.build(self.DATA, extra_issues=["公开看板推送失败（看 log）"])
+        md = res["markdown"]
+        one = md[md.index("## 一句话"):]
+        self.assertLess(one.index("警报"), one.index("整体"))
+        self.assertIn("小红书 美股大盘 2 个搜索词没抓到：纳指抄底、美股清仓", md)
+        self.assertIn("⚠️ 提醒：", res["message"])
+        self.assertIn("公开看板推送失败", res["message"])
+        self.assertNotIn("抓回", res["message"])          # 抓取总数只在完整摘要与看板
+
+    def test_note_and_problem_flags(self):
+        with tempfile.TemporaryDirectory() as d:
+            data = os.path.join(d, "dash.json")
+            with open(data, "w", encoding="utf-8") as f:
+                json.dump(self.DATA, f, ensure_ascii=False)
+            note = os.path.join(d, "note.txt")
+            with open(note, "w", encoding="utf-8") as f:
+                f.write("回测：记录 2 天，样本不足\n第二行不要\n")
+            with contextlib.redirect_stdout(io.StringIO()):
+                summary.main(["--data", data, "--out-dir", d, "--quiet", "--note", note, "--note", os.path.join(d, "none.txt"),
+                              "--problem", "回测周报失败"])
+            with open(os.path.join(d, "2026-12-05.message.txt"), encoding="utf-8") as f:
+                msg = f.read()
+            with open(os.path.join(d, "2026-12-05.md"), encoding="utf-8") as f:
+                md = f.read()
+        self.assertNotIn("回测：", msg)                     # 每周一句只放完整摘要
+        self.assertIn("回测周报失败", msg)                  # 失败要处理 → 进简讯
+        self.assertIn("## 每周检查", md)
+        self.assertIn("- 回测：记录 2 天，样本不足", md)
+        self.assertNotIn("第二行", md)
+
+    def test_disclaimer_follows_private_folder(self):
+        with patch.object(summary, "BACKTEST_DIR", "/nonexistent/backtest recording"):
+            self.assertIn("规则未经回测", summary.build(self.DATA)["markdown"])
+        with tempfile.TemporaryDirectory() as d, patch.object(summary, "BACKTEST_DIR", d):
+            self.assertIn("规则还在回测", summary.build(self.DATA)["markdown"])
+
+
+class RunDailyTest(unittest.TestCase):
+    def test_rerun_keeps_weekly_and_reports_problems(self):
+        with open(os.path.join(ROOT, "method", "automation", "run_daily.sh"), encoding="utf-8") as f:
+            sh = f.read()
+        self.assertIn('[ "$LAST_REVIEW" != "$DAY" ]', sh)    # 同日重跑：每周总检刷新
+        self.assertLess(sh.index('"$BT" weekly'), sh.index("keyword_review.py --log"))   # 回测先跑，周检报告才带得到
+        self.assertNotIn("--if-due", sh)
+        self.assertIn('SUM_ARGS+=(--problem "$P")', sh)
+        self.assertIn("run_daily 完成 $DAY：非致命问题", sh)
+        self.assertLess(sh.index("publish_public.py --push --daily"), sh.index("method/automation/summary.py"))
+        self.assertIn('[ -f "$BT" ]', sh)      # 回测资料夹只在私有本机：没有就整步跳过
+        self.assertEqual(subprocess.run(["bash", "-n", os.path.join(ROOT, "method", "automation", "run_daily.sh")]).returncode, 0)
+
+
+class KeywordLogTest(unittest.TestCase):
+    """每日搜索词与词表（用户 2026-12-06：每天记搜索词，持续改进）。"""
+    DATA = {"latest": {"date": "2026-12-06", "sectors": {}}, "sectors": [{"key": "nasdaq", "name": "美股大盘"}],
+            "keyword_yield": [{"source": "XHS", "sector": "nasdaq", "keyword": "美股抄底", "yield_pct": 30.0, "posts": 30, "stance_yield_pct": 30.0},
+                              {"source": "XHS", "sector": "nasdaq", "keyword": "美股止损", "yield_pct": 6.0, "posts": 20, "stance_yield_pct": 6.0},
+                              {"source": "XHS", "sector": "nasdaq", "keyword": "纳指", "yield_pct": 0.0, "posts": 3, "stance_yield_pct": 0.0},
+                              {"source": "GUBA", "sector": "nasdaq", "keyword": "usQQQ", "yield_pct": 40.0, "posts": 50, "stance_yield_pct": 40.0}],
+            "word_hits": {"态度": {"加仓": 9, "清仓": 4}, "看法": {"看好": 3}, "情绪": {}},
+            "run_manifest": {"run_id": "r"}}
+
+    def test_lines_and_log_row(self):
+        res = summary.build(self.DATA)
+        self.assertEqual(res["keywords"][0], "搜索词·美股大盘：2 个词平均 18%（最高 美股抄底 30.0%，最低 美股止损 6.0%）")
+        self.assertIn("词表·态度最常见：加仓 9、清仓 4", res["keywords"])
+        self.assertIn("## 5. 搜索词与词表", res["markdown"])
+        self.assertNotIn("加仓 9", res["message"])           # 只进完整摘要与 logging，不进简讯
+        with tempfile.TemporaryDirectory() as d:
+            summary.log_keywords(res, log_root=d)
+            summary.log_keywords(res, log_root=d)
+            s = open(os.path.join(d, "2026-12-06", "log.md"), encoding="utf-8").read()
+        self.assertEqual(s.count(summary.KW_MARK), 1)        # 同日重跑只更新那一行
+        self.assertIn("每日搜索词与词表：搜索词·美股大盘", s)
 
 
 class WeeklyNoteTest(unittest.TestCase):
@@ -159,3 +264,7 @@ class PercentTest(unittest.TestCase):
         self.assertEqual(summary._pl("分歧", 50.0, 3, 3, "贪婪", "恐慌"), "分歧（贪婪 50%）")
         self.assertEqual(summary._pl("样本不足", 100.0, 1, 0, "看多", "看空"), "帖太少（看多 1 : 看空 0）")
         self.assertEqual(summary._pl("看多", None, 0, 0, "看多", "看空"), "看多")
+
+
+if __name__ == "__main__":
+    unittest.main()

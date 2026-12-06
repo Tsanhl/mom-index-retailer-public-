@@ -1,10 +1,5 @@
-"""第 3 批 13 號測試：宏觀收市價對照。
-
-全部用 mock／臨時目錄，不真聯網、不觸發真實採集。
-覆蓋：Yahoo chart JSON 解析、單一標的失敗不影響其他、
-缺檔時看板數據（analyzer.report.dashboard_base）的 macro 為 None、pipeline 宏觀
-步驟失敗不令整體失敗、data/macro 存檔與同日重跑覆寫。
-"""
+"""宏观收市价对照（collectors/macro_collector.py）：Yahoo 解析、未收市的最后一根剔除、单一标的失败不影响其他、
+存档与同日覆盖、看板 macro 缺失时为 None、pipeline 宏观步骤失败不令整体失败。全部 mock，不联网。"""
 import json
 import os
 import sys
@@ -16,9 +11,9 @@ from unittest import mock
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-import config
-from collectors import macro_collector as macro
-from analyzer import report
+import config  # noqa: E402
+from collectors import macro_collector as macro  # noqa: E402
+from analyzer import report  # noqa: E402
 
 
 def _yahoo_payload(closes, symbol="NVDA", currency="USD"):
@@ -108,10 +103,10 @@ class FetchDailyClosesTests(unittest.TestCase):
     def _fake_fetch(self, symbol):
         closes = {
             "^NDX": (27523.77, 27000.0, "2026-12-01"),
-            "GC=F": (3677.7, 3600.0, "2026-12-01"),
             "SOXX": (144.86, 140.0, "2026-12-01"),
             "NVDA": (156.67, 153.0, "2026-12-01"),
             "ANT": (110.76, 108.0, "2026-12-01"),
+            "BTC-USD": (50120.0, 52000.0, "2026-12-01"),
             "^VIX": (19.16, 19.5, "2026-12-01"),
         }
         close, prev, date = closes[symbol]
@@ -123,8 +118,8 @@ class FetchDailyClosesTests(unittest.TestCase):
                          side_effect=self._fake_fetch) as fetch, \
              mock.patch("time.sleep"):
             data = macro.fetch_daily_closes()
-        # 2026-12-03 美股聚焦：nasdaq（^NDX）＋us_semis（SOXX）＋ant（ANT）＋VIX＝4 個請求。
-        self.assertEqual(fetch.call_count, 4)
+        # 每组一个对照代码（同代码只取一次）＋ VIX
+        self.assertEqual(fetch.call_count, len({v["symbol"] for v in config.MACRO_TICKERS.values()}) + 1)
         self.assertEqual(set(data["symbols"]), set(config.MACRO_TICKERS))
         self.assertEqual(data["symbols"]["ant"]["change_pct"], 2.56)
         self.assertEqual(data["symbols"]["ant"]["currency"], "USD")
@@ -132,9 +127,7 @@ class FetchDailyClosesTests(unittest.TestCase):
         self.assertEqual(data["date"], "2026-12-01")
         self.assertEqual(data["source"], "yahoo")
         self.assertEqual(data["errors"], {})
-        # 註明：cpo 為近似對照；ant 自 2026-12-03 用 ANT 本身收市價（2026-11-19 上市）。
-        self.assertNotIn("cpo", data["symbols"])
-        self.assertNotIn("substitute", data["symbols"]["ant"])
+        self.assertEqual(data["symbols"]["crypto"]["symbol"], "BTC-USD")
         self.assertIn("上市", data["ant_note"])
 
     def test_single_symbol_failure_does_not_affect_others(self):
@@ -161,7 +154,7 @@ class FetchDailyClosesTests(unittest.TestCase):
         self.assertEqual(data["symbols"], {})
         self.assertIsNone(data["vix"])
         self.assertIsNone(data["date"])
-        self.assertEqual(len(data["errors"]), 4)
+        self.assertEqual(len(data["errors"]), len({v["symbol"] for v in config.MACRO_TICKERS.values()}) + 1)
 
 
 class MacroArchiveTests(unittest.TestCase):
@@ -296,6 +289,47 @@ class ConfigMacroTests(unittest.TestCase):
         self.assertNotIn("cpo", config.MACRO_TICKERS)
         self.assertIn("2026-11-19", config.ANT_MACRO_NOTE)
         self.assertEqual(config.MACRO_VIX["symbol"], "^VIX")
+
+
+def _payload(closes, base, period=None):
+    meta = {"currency": "USD", "symbol": "GC=F"}
+    if period is not None:
+        meta["currentTradingPeriod"] = {"regular": {"start": period[0], "end": period[1]}}
+    return {"chart": {"result": [{
+        "meta": meta,
+        "timestamp": [base + 86400 * i for i in range(len(closes))],
+        "indicators": {"quote": [{"close": closes}]},
+    }], "error": None}}
+
+class MacroOpenSessionTests(unittest.TestCase):
+    BASE = 1796083200 + 5 * 3600  # 2026-12-01 05:00 UTC，與 GC=F 日線時間戳同形
+
+    def test_open_session_bar_dropped(self):
+        last_ts = self.BASE + 2 * 86400
+        payload = _payload([100.0, 101.0, 105.0], self.BASE,
+                           period=(last_ts, last_ts + 86340))
+        parsed = macro.parse_yahoo_chart(payload, now_ts=last_ts + 3600)
+        self.assertEqual(parsed["close"], 101.0)
+        self.assertEqual(parsed["prev_close"], 100.0)
+        self.assertEqual(parsed["date"], "2026-12-02")
+
+    def test_closed_session_bar_kept(self):
+        last_ts = self.BASE + 2 * 86400
+        payload = _payload([100.0, 101.0, 105.0], self.BASE,
+                           period=(last_ts, last_ts + 86340))
+        parsed = macro.parse_yahoo_chart(payload, now_ts=last_ts + 86400)
+        self.assertEqual(parsed["close"], 105.0)
+
+    def test_next_session_not_started_keeps_last_bar(self):
+        last_ts = self.BASE + 2 * 86400
+        payload = _payload([100.0, 101.0, 105.0], self.BASE,
+                           period=(last_ts + 86400, last_ts + 2 * 86400))
+        parsed = macro.parse_yahoo_chart(payload, now_ts=last_ts + 80000)
+        self.assertEqual(parsed["close"], 105.0)
+
+    def test_no_trading_period_meta_unchanged(self):
+        parsed = macro.parse_yahoo_chart(_payload([100.0, 101.0, 105.0], self.BASE))
+        self.assertEqual(parsed["close"], 105.0)
 
 
 if __name__ == "__main__":

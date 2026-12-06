@@ -58,7 +58,7 @@ def evaluate(targets: List[Dict], date: str) -> List[Dict]:
 def targets_from(flow_all: Optional[Dict], sector_flows: Dict[str, Dict], sector_names: Dict[str, str],
                  tickers: List[Dict]) -> List[Dict]:
     """把 pipeline 的整体、各板块、个股结果排成 evaluate 要的清单。个股的 rush／flush 在最外层。"""
-    out = [{"scope": "overall", "key": "_all", "name": "整体", "flow": flow_all}] if flow_all else []
+    out = [{"scope": "overall", "key": "_all", "name": "整体（美股）", "flow": flow_all}] if flow_all else []
     out += [{"scope": "sector", "key": k, "name": sector_names.get(k, k), "flow": f} for k, f in sector_flows.items()]
     out += [{"scope": "ticker", "key": t["symbol"], "name": t["symbol"], "flow": t} for t in tickers or []]
     return out

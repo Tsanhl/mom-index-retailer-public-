@@ -205,7 +205,7 @@ table.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
 </div>
 
 <div class="container">
-  <!-- 一句话（2026-12-04）：整体与三组的态度＋情绪 -->
+  <!-- 一句话：整体与各组的态度、情绪、看法 -->
   <div class="headline" id="headline"><div class="loading">加载中...</div></div>
 
   <!-- 警报（只在本机，不发 Discord） -->
@@ -248,13 +248,15 @@ table.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
 let SECTOR_NAMES = {
   nasdaq: '美股大盘',
   us_semis: '美股半导体',
-  ant: 'Anthropic'
+  ant: 'Anthropic',
+  crypto: '加密货币'
 };
 
 let SECTOR_COLORS = {
   nasdaq: '#06b6d4',
   us_semis: '#34d399',
-  ant: '#f472b6'
+  ant: '#f472b6',
+  crypto: '#f59e0b'
 };
 
 // 板块清单（名称、颜色、预期来源）：由 fetch 处以
@@ -406,7 +408,7 @@ function renderVoices(data) {
 }
 
 // 冲进／逃出。没有 flow 字段（还没跑过 pipeline）时各区显示「暂无」，不报错。
-const FLOW_NAMES = { news: '新闻', crypto: '加密货币', education: '教程／盘点', a_share: '只谈 A 股／港股', promo: '推广／荐股' };
+const FLOW_NAMES = { news: '新闻', crypto: '美股组里的币帖', off_topic: '没提币（模糊搜索带回来）', education: '教程／盘点', a_share: '只谈 A 股／港股', promo: '推广／荐股' };
 const FLAG_NAMES = { leverage: '杠杆', short_bet: '做空·方向已反转', newbie: '新手', big_money: '重仓' };
 
 function srcMark(platform) {
@@ -501,13 +503,13 @@ function flowBox(name, color, f, opts) {
   const src = Object.entries(f.by_source || {}).map(([k, v]) => `${srcMark(k)} ${v.posts ?? '—'} 帖 ${v.rush}:${v.flush}`).join(' · ');
   const crawl = opts && opts.crawl ? crawlLine(opts.crawl, f) : '';
   const last = f.last48h ? `近 48 小时 <b class="r">${f.last48h.rush}</b> : <b class="f">${f.last48h.flush}</b>` : '';
-  const n = f.small ? 10 : ((opts && opts.quotes) || 5);
-  const qs = (title, list) => list && list.length ? `<h4>${title}</h4>${list.slice(0, n).map(flowQuote).join('')}` : '';
+  const n = opts && opts.quotes === 0 ? 0 : (f.small ? 10 : ((opts && opts.quotes) || 5));
+  const qs = (title, list) => list && list.length && n ? `<h4>${title}</h4>${list.slice(0, n).map(flowQuote).join('')}` : '';
   const e = f.emotion;
   const shown = new Set([...(f.rush_quotes || []).slice(0, n), ...(f.flush_quotes || []).slice(0, n)].map(q => (q.text || '').trim()));
-  const nE = e && e.small ? 10 : Math.max(2, Math.floor(n / 2));
+  const nE = n === 0 ? 0 : (e && e.small ? 10 : Math.max(2, Math.floor(n / 2)));
   const st = f.stance;
-  const nS = st && st.small ? 10 : Math.max(2, Math.floor(n / 2));
+  const nS = n === 0 ? 0 : (st && st.small ? 10 : Math.max(2, Math.floor(n / 2)));
   const sqs = (title, list) => { const l = (list || []).slice(0, nS); return l.length ? `<h4>${title}</h4>${l.map(stQuote).join('')}` : ''; };
   const eqs = (title, list) => {
     const l = (list || []).filter(q => !shown.has((q.text || '').trim())).slice(0, nE);
@@ -524,6 +526,7 @@ function flowBox(name, color, f, opts) {
       ${ex ? '<br><span style="color:#64748b">已剔除：' + escapeHtml(ex) + '</span>' : ''}</div>
     ${emoBlock(e)}
     ${stanceBlock(st)}
+    ${opts && opts.subNote ? `<div class="note" style="margin-top:6px">全组合计（含没点名币种的帖）；原文见下面 ${opts.subNote.map(escapeHtml).join('、')} 两张卡。</div>` : ''}
     <div class="flow-quotes">${qs('🟢 冲进原文', f.rush_quotes)}${qs('🔴 逃出原文', f.flush_quotes)}${e ? eqs('😀 贪婪原文', e.greed_quotes) + eqs('😨 恐慌原文', e.fear_quotes) : ''}${st ? sqs('📈 看多原文', st.bull_quotes) + sqs('📉 看空原文', st.bear_quotes) : ''}${opts && opts.ask ? qs('❓ 在问能不能买', f.ask_quotes) : ''}</div>
   </div>`;
 }
@@ -532,21 +535,28 @@ function flowBox(name, color, f, opts) {
 function crawlLine(cf, f) {
   if (!cf || !cf.crawled) return '';
   const n = x => Number(x || 0).toLocaleString('en-US'), bs = f.by_source || {}, c = f.counts || {};
-  const one = (key, mark) => { const v = bs[mark] || {}; return `${srcMark(mark)} ${n(cf.crawled[key])} → ${n(v.posts)} → ${v.rush || 0}:${v.flush || 0}`; };
+  const cr = cf.crawled_overall || cf.crawled;   // 整体只算美股：抓回也扣掉加密货币组
+  const one = (key, mark) => { const v = bs[mark] || {}; return `${srcMark(mark)} ${n(cr[key])} → ${n(v.posts)} → ${v.rush || 0}:${v.flush || 0}`; };
   return `<div class="note" style="margin:2px 0 6px">抓回 → 计入 → 冲:逃：${one('xhs', 'XHS')} · ${one('guba', 'GUBA')} · ${one('tiger', 'TIGER')}<br>
-    合计 ${n(cf.crawled.total)} → ${n(f.counted)} → ${c.rush || 0}:${c.flush || 0}（计入＝今天新出现、去掉新闻／教程／推广等不算的帖；其余大多不表态）</div>`;
+    合计 ${n(cr.total)} → ${n(f.counted)} → ${c.rush || 0}:${c.flush || 0}（计入＝今天新出现、去掉新闻／教程／推广等不算的帖；其余大多不表态）</div>`;
 }
 
 function renderFlow(data) {
   const el = document.getElementById('flow');
   if (!el) return;
   const latest = data.latest;
-  const header = '<h3>🏃 散户态度、情绪、看法（整体＋各板块）</h3><div class="note"><b>态度</b>：帖子里「买了／加仓／抄底」对「割肉／清仓／跑了」，已做的帖算 2 倍、想做的算 1 倍。<b>情绪</b>：个人帖里的贪婪词（梭哈、赢麻…）对恐慌词（割肉、亏麻…）。<b>看法</b>：帖子说会涨还是会跌（「继续新高」「拉爆空头」对「泡沫」「还要跌」），不是买卖；问句不算。新闻、加密货币、教程、只谈 A 股／港股的帖不算；规则词未经回测。不足 5 帖标「样本不足」但照给平均；不足 10 帖原文全列。原文先新后旧。</div>';
+  const header = '<h3>🏃 散户态度、情绪、看法（整体＋各板块）</h3><div class="note"><b>态度</b>：帖子里「买了／加仓／抄底」对「割肉／清仓／跑了」，已做的帖算 2 倍、想做的算 1 倍。<b>情绪</b>：个人帖里的贪婪词（梭哈、赢麻…）对恐慌词（割肉、亏麻…）。<b>看法</b>：帖子说会涨还是会跌（「继续新高」「拉爆空头」对「泡沫」「还要跌」），不是买卖；问句不算。新闻、教程、只谈 A 股／港股的帖不算（币帖只在加密货币组算）；规则词未经回测。不足 5 帖标「样本不足」但照给平均；不足 10 帖原文全列。原文先新后旧。</div>';
   if (!latest) { el.innerHTML = header + '<div class="alerts-none">暂无数据</div>'; return; }
   const keys = Object.keys(latest.sectors || {}).filter(k => !Object.keys(SECTOR_INFO).length || SECTOR_INFO[k]);
   const boxes = [];
-  if (data.flow_all) boxes.push(flowBox('整体（同帖只计一次）', '#e2e8f0', data.flow_all, { quotes: 8, crawl: data.run_manifest?.crawl_funnel }));
-  keys.forEach(k => boxes.push(flowBox(SECTOR_NAMES[k] || k, SECTOR_COLORS[k] || '#e2e8f0', (latest.sectors[k] || {}).flow, { quotes: 6, ask: true })));
+  if (data.flow_all) boxes.push(flowBox('整体·美股（同帖只计一次）', '#e2e8f0', data.flow_all, { quotes: 8, crawl: data.run_manifest?.crawl_funnel }));
+  keys.forEach(k => {
+    const s = latest.sectors[k] || {}, subs = s.subs || {}, color = SECTOR_COLORS[k] || '#e2e8f0';
+    const hasSubs = Object.keys(subs).length > 0;
+    // 有子项的组（加密货币）：组卡只给全组的计算，原文放到各子项卡（用户 2026-12-06）。
+    boxes.push(flowBox(SECTOR_NAMES[k] || k, color, s.flow, { quotes: hasSubs ? 0 : 6, ask: !hasSubs, subNote: hasSubs ? Object.keys(subs) : null }));
+    Object.entries(subs).forEach(([sym, f]) => boxes.push(flowBox(`${SECTOR_NAMES[k] || k} · ${sym}`, color, f, { quotes: 6, ask: true })));
+  });
   const ov = data.overlap;
   const ovNote = ov && ov.posts
     ? `<div class="note" style="margin-top:10px">⚠️ 有 ${ov.posts} 条帖同时出现在多个板块（${Object.entries(ov.pairs || {}).map(([k, v]) => escapeHtml(k.split('+').map(x => SECTOR_NAMES[x] || x).join('＋')) + ' ' + v).join('；')}）——两边都算。整体只计一次。</div>`
@@ -569,7 +579,7 @@ function renderHeadline(data) {
   };
   const c = fa.counts || {}, e = fa.emotion || {}, sa = fa.stance || {};
   const keys = Object.keys(latest.sectors || {}).filter(k => !Object.keys(SECTOR_INFO).length || SECTOR_INFO[k]);
-  el.innerHTML = `<div class="note" style="margin-bottom:6px">今天散户整体（小红书＋股吧＋老虎社区，只算 ${data.run_manifest?.age_window?.max_age_days || 7} 天内的帖，同帖只计一次）</div>
+  el.innerHTML = `<div class="note" style="margin-bottom:6px">今天散户整体（美股各组合并，加密货币单独看；小红书＋股吧＋老虎社区，只算 ${data.run_manifest?.age_window?.max_age_days || 7} 天内的帖，同帖只计一次）</div>
     <div class="big">${tags(fa)}</div>
     <div class="row"><span><span class="k">态度</span>冲进 <b style="color:#4ade80">${c.rush || 0}</b> : 逃出 <b style="color:#f87171">${c.flush || 0}</b>${fa.rush_share != null ? `（冲进占 ${fa.rush_share}%）` : ''} · 在问 ${c.ask || 0}</span>
       <span><span class="k">情绪</span>贪婪 <b style="color:#fb923c">${e.greed || 0}</b> : 恐慌 <b style="color:#60a5fa">${e.fear || 0}</b>${e.greed_share != null ? `（贪婪占 ${e.greed_share}%）` : ''}</span>
@@ -583,7 +593,7 @@ function renderHeadline(data) {
 function funnelNote(cf, days) {
   if (!cf || !cf.crawled) return '';
   const n = x => Number(x || 0).toLocaleString('en-US'), c = cf.crawled, sg = cf.signals || {};
-  return `<div class="note" style="margin-top:6px">抓取总数：抓回 <b>${n(c.total)}</b> 条（小红书 ${n(c.xhs)}／股吧 ${n(c.guba)}／老虎 ${n(c.tiger)}）
+  return `<div class="note" style="margin-top:6px">抓取总数（各组合计）：抓回 <b>${n(c.total)}</b> 条（小红书 ${n(c.xhs)}／股吧 ${n(c.guba)}／老虎 ${n(c.tiger)}）
     → 去掉空帖、重复、股吧资讯、${days} 天前旧帖后 <b>${n(cf.valid)}</b> → 今天新出现 <b>${n(cf.new)}</b>（另 ${n(cf.seen_before)} 条前几天已算过）
     → 有表态：态度 ${n(sg.attitude)}、情绪 ${n(sg.emotion)}、看法 ${n(sg.stance)} 帖。大多数帖只是闲聊、提问或转述，不表态不计。</div>`;
 }

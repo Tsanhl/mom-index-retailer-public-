@@ -1,8 +1,5 @@
-"""第 3 批測試：17 號跨日去重（＋TTL）。
-
-只用記憶體內帖文與臨時目錄，不觸發真實採集。
-（15 號權重敏感度測試與合成帖豁免：2026-12-04 宝妈指数與合成樣本已刪，測試一併移除。）
-"""
+"""跨日去重与有效期（collectors/common.py）：同一帖只算一次、同日重跑不滤、有效期到了重新计入。
+只用内存帖子与临时目录。"""
 import json
 import os
 import sys
@@ -10,18 +7,13 @@ import tempfile
 import unittest
 from datetime import date
 
-# 2026-12-02 審查：以下跨日測試原以同一真實日期連呼兩次模擬「隔日」，
-# 實際測的是同日重跑（正是被修正的缺陷）；改為注入 D1／D2 兩個日期。
-D1, D2 = date(2026, 12, 1), date(2026, 12, 2)
-
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from collectors.common import (
-    dedupe_posts_cross_day,
-    load_seen,
-    save_seen,
-)
-from config import DEDUP_TTL_DAYS
+from collectors.common import dedupe_posts_cross_day, load_seen, save_seen  # noqa: E402
+from config import DEDUP_TTL_DAYS  # noqa: E402
+
+# 跨日测试注入 D1／D2 两个日期（同一天连呼两次测的是同日重跑，不是隔日）。
+D1, D2 = date(2026, 12, 1), date(2026, 12, 2)
 
 
 def _post(platform, post_id, title):
@@ -173,6 +165,55 @@ class DedupTTLTests(unittest.TestCase):
             self.assertNotIn(["guba", "guba_old"], ids)
             self.assertIn(["guba", "guba_new"], ids)
             self.assertEqual(raw.get("ttl_days"), DEDUP_TTL_DAYS)
+
+
+def _real(i, platform="guba"):
+    return {"platform": platform, "id": f"{platform}_{i}", "title": f"帖{i}",
+            "is_synthetic": False}
+
+class SameDayRerunTests(unittest.TestCase):
+    def test_same_day_rerun_keeps_all_real_posts(self):
+        posts = [_real(i) for i in range(50)]
+        with tempfile.TemporaryDirectory() as d:
+            seen = load_seen(d)
+            kept1, seen = dedupe_posts_cross_day(posts, seen, today=date(2026, 12, 2))
+            save_seen(d, seen, today=date(2026, 12, 2))
+            seen = load_seen(d)
+            kept2, _ = dedupe_posts_cross_day(
+                [dict(p) for p in posts], seen, today=date(2026, 12, 2))
+        self.assertEqual(len(kept1), 50)
+        self.assertEqual(len(kept2), 50)
+
+    def test_same_post_in_two_sectors_same_run_kept_in_both(self):
+        seen = load_seen("/nonexistent-dir-for-test")
+        post = _real(1, platform="xiaohongshu")
+        a, seen = dedupe_posts_cross_day([post], seen, today=date(2026, 12, 2))
+        b, seen = dedupe_posts_cross_day([dict(post)], seen, today=date(2026, 12, 2))
+        self.assertEqual((len(a), len(b)), (1, 1))
+
+    def test_ttl_semantics_unchanged(self):
+        seen = load_seen("/nonexistent-dir-for-test")
+        post = _real(7)
+        kept = []
+        from datetime import timedelta
+        from config import DEDUP_TTL_DAYS
+        d0 = date(2026, 12, 1)
+        for k_days in (0, 1, DEDUP_TTL_DAYS - 1, DEDUP_TTL_DAYS):
+            k, seen = dedupe_posts_cross_day([dict(post)], seen, today=d0 + timedelta(days=k_days))
+            kept.append(len(k))
+        self.assertEqual(kept, [1, 0, 0, 1])
+        self.assertEqual(seen["seen_ids"][("guba", "guba_7")],
+                         (d0 + timedelta(days=DEDUP_TTL_DAYS)).isoformat())
+
+    def test_yesterday_post_still_filtered_on_rerun(self):
+        seen = load_seen("/nonexistent-dir-for-test")
+        post = _real(3)
+        dedupe_posts_cross_day([post], seen, today=date(2026, 12, 1))
+        k1, seen = dedupe_posts_cross_day([dict(post)], seen, today=date(2026, 12, 2))
+        k2, seen = dedupe_posts_cross_day([dict(post)], seen, today=date(2026, 12, 2))
+        self.assertEqual((len(k1), len(k2)), (0, 0))
+        # 首次見到日期不因被濾而改動
+        self.assertEqual(seen["seen_ids"][("guba", "guba_3")], "2026-12-01")
 
 
 if __name__ == "__main__":

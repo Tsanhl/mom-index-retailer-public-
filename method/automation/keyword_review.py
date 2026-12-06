@@ -1,5 +1,6 @@
 """
-搜索词周检（2026-12-04 用户：「搜索词命中率要 review、fix，每天还是每周？每次都要进 logging」）。
+搜索词与词表周检（2026-12-04 用户：「搜索词命中率要 review、fix，每天还是每周？每次都要进 logging」；
+2026-12-06 用户：每天记搜索词，每周一份总检——回测＋搜索词＋词表全表）。
 
 为何每周不每天：一天里一个小红书搜索词只有 3–30 帖，
 命中率一天 0%、一天 20% 很常见；合 7 天再判断才稳。每天的摘要只「标出」低的词，不换。
@@ -14,6 +15,8 @@
   - 停用的词 ≥ GOOD_PCT（15%）且 ≥ MIN_POSTS 帖：可换回。
   - 股吧吧、老虎代码是股票代码不是搜索词：只列出，不建议换。
 换词属判断项：报告只提建议；用户说可以才改 config.SEARCH_KEYWORDS，改了记 logging。
+词表全表（analyzer.flow.WORD_LISTS）：每个词一周命中几帖，0 次的词列在一起——只列出，删不删、加不加词由用户决定。
+同一天有回测周报（run_daily 每周先跑回测）时，报告开头带回测的一句话与报告位置。
 
 用法：python3 method/automation/keyword_review.py [--days 7] [--log] [--date YYYY-MM-DD]
   输出 method/automation/keyword_reviews/<日期>.md；--log 在 logging/<日期>/log.md 加（或更新）一行。
@@ -37,6 +40,7 @@ MIN_POSTS = 20
 LOW_PCT = 10.0
 GOOD_PCT = 15.0
 OUT_DIR = os.path.join(ROOT, "method", "automation", "keyword_reviews")
+BACKTEST_WEEKLY = os.path.join(ROOT, "method", "backtest recording", "weekly")   # 私有；公开版没有，就不带
 MARK = "搜索词周检"
 NO_XHS = "小红书无抓取档，不判"
 
@@ -101,7 +105,7 @@ def load_xhs_capture(data_dir: str, days: int, today: date) -> (Dict[str, List[D
 
 
 def review(data_dir: str, days: int = 7, today: Optional[date] = None) -> Dict:
-    from analyzer.flow import keyword_yield
+    from analyzer.flow import keyword_yield, word_hits
     from analyzer.rule_analyzer import analyze_all
     today = today or date.today()
     paths = latest_raw_per_day(data_dir, days, today)
@@ -112,6 +116,7 @@ def review(data_dir: str, days: int = 7, today: Optional[date] = None) -> Dict:
     with contextlib.redirect_stdout(io.StringIO()):
         results = analyze_all(posts)
     rows = keyword_yield(results)
+    hits = word_hits(results)
     current = {(s, k) for s, ks in SEARCH_KEYWORDS["xiaohongshu"].items() for k in ks}
     for r in rows:
         r["current"] = (r["sector"], r["keyword"]) in current if r["source"] == "XHS" else True
@@ -132,13 +137,41 @@ def review(data_dir: str, days: int = 7, today: Optional[date] = None) -> Dict:
         rows.append({"source": "XHS", "sector": s, "keyword": k, "posts": 0, "yield_pct": 0.0,
                      "stance_yield_pct": 0.0, "current": True, "verdict": NO_XHS if not used else "一周没帖"})
     return {"today": today.isoformat(), "days": days, "raw_files": [os.path.basename(p) for p in paths], "xhs_files": used,
-            "posts": sum(len(v) for v in posts.values()), "rows": rows,
+            "posts": sum(len(v) for v in posts.values()), "rows": rows, "words": word_table(hits),
+            "backtest": backtest_note(today.isoformat()),
             "rule": f"一周 ≥{MIN_POSTS} 帖才判；在用词「含看法」<{LOW_PCT:g}% 建议换；停用词 ≥{GOOD_PCT:g}% 可换回"}
 
 
+def word_table(hits: Dict[str, Dict[str, int]]) -> List[Dict]:
+    """词表全表：每个词表的每个词一周命中几帖（含 0 次的词）。"""
+    from analyzer.flow import FLOW_KW, WORD_LISTS
+    from analyzer.rule_analyzer import EMOTION_FEAR, EMOTION_GREED
+    lists = {**FLOW_KW, "EMOTION_GREED": EMOTION_GREED, "EMOTION_FEAR": EMOTION_FEAR}
+    out = []
+    for cat, groups in WORD_LISTS.items():
+        for key, name in groups:
+            words = [(w, (hits.get(cat) or {}).get(w, 0)) for w in lists.get(key, [])]
+            out.append({"cat": cat, "key": key, "name": name, "words": sorted(words, key=lambda x: -x[1])})
+    return out
+
+
+def backtest_note(day: str) -> Optional[str]:
+    path = os.path.join(BACKTEST_WEEKLY, f"{day}.note.txt")
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding="utf-8") as f:
+        return f.readline().strip() or None
+
+
+def zero_words(rv: Dict) -> int:
+    return sum(1 for g in rv.get("words") or [] for _, n in g["words"] if not n)
+
+
 def to_markdown(rv: Dict) -> str:
-    L = [f"# {MARK} · {rv['today']}（最近 {rv['days']} 天）", "",
-         f"资料：小红书 {len(rv['xhs_files'])} 天的抓取档（{'、'.join(rv['xhs_files']) or '无'}；每个词搜回的帖都算在该词下）；"
+    L = [f"# {MARK} · {rv['today']}（最近 {rv['days']} 天）", ""]
+    if rv.get("backtest"):
+        L += [f"**本周回测**：{rv['backtest']}（报告 method/backtest recording/weekly/{rv['today']}.md）", ""]
+    L += [f"资料：小红书 {len(rv['xhs_files'])} 天的抓取档（{'、'.join(rv['xhs_files']) or '无'}；每个词搜回的帖都算在该词下）；"
          f"股吧／老虎 {len(rv['raw_files'])} 天的 raw（跨天同帖只算一次）；共 {rv['posts']} 帖次，用现行词表重算。",
          f"规则：{rv['rule']}。换词要用户同意，改了记 logging。", ""]
     order = {"建议换": 0, "一周没帖": 1, "可换回": 2, "帖太少，不判": 3, NO_XHS: 3, "保留": 4, "停用": 5, "代码（只列出）": 6}
@@ -149,6 +182,15 @@ def to_markdown(rv: Dict) -> str:
                       key=lambda r: (order.get(r["verdict"], 9), r["source"], -r["stance_yield_pct"]))
         for r in rows:
             L.append(f"| {r['source']} | {r['keyword']} | {r['posts']} | {r['yield_pct']} | {r['stance_yield_pct']} | {r['verdict']} |")
+        L.append("")
+    if rv.get("words"):
+        L += [f"## 词表全表（最近 {rv['days']} 天每个词命中几帖；同帖只算一次，不计的帖不算）", "",
+              "只列出：0 次的词删不删、要不要加新词，由用户决定；改了记 logging。", ""]
+        for g in rv["words"]:
+            hit = [f"{w} {n}" for w, n in g["words"] if n]
+            zero = [w for w, n in g["words"] if not n]
+            L.append(f"- **{g['cat']}·{g['name']}**（{g['key']}，{len(g['words'])} 个词，0 次 {len(zero)} 个）："
+                     + ("、".join(hit) or "都没命中") + (f"。0 次：{'、'.join(zero)}" if zero else ""))
         L.append("")
     return "\n".join(L)
 
@@ -161,6 +203,8 @@ def summary_line(rv: Dict) -> str:
     parts = [f"建议换 {len(low)} 个" + ("（" + "、".join(f"{r['keyword']} {r['stance_yield_pct']}%" for r in low) + "）" if low else "")]
     if back:
         parts.append("可换回 " + "、".join(f"{r['keyword']} {r['stance_yield_pct']}%" for r in back))
+    if rv.get("words"):
+        parts.append(f"词表 {zero_words(rv)} 个词一周 0 次（只列出）")
     return "；".join(parts)
 
 

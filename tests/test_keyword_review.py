@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "method", "automation"))
 from analyzer.flow import keyword_yield  # noqa: E402
 from collectors.capture_collector import load_capture  # noqa: E402
 import keyword_review as kr  # noqa: E402
+import config  # noqa: E402
 
 
 def _cap(d, day, rows):
@@ -25,6 +26,11 @@ def _cap(d, day, rows):
 
 def _row(i, kw, title, sector="ant"):
     return {"id": f"n{i}", "title": title, "time": "1小时前", "sector": sector, "keyword": kw}
+
+
+def config_words(key):
+    from analyzer.flow import FLOW_KW
+    return FLOW_KW[key]
 
 
 class FoundKeywordsTests(unittest.TestCase):
@@ -97,9 +103,33 @@ class ReviewTests(unittest.TestCase):
         self.assertIn("未修（等用户决定）", s)
         self.assertLess(s.index(kr.MARK), s.index("## 今日运行"))
 
+    def test_word_table_lists_every_word(self):
+        """词表全表：每个词都列（含 0 次），0 次的数进周检那一句（用户 2026-12-06：每周看词表全表）。"""
+        with tempfile.TemporaryDirectory() as d:
+            _cap(d, "2026-12-06", [_row(i, "ANT持仓", "我今天加仓了ANT") for i in range(3)])
+            with patch.object(kr, "SEARCH_KEYWORDS", {"xiaohongshu": {"ant": ["ANT持仓"]}}), \
+                 patch.object(kr, "BACKTEST_WEEKLY", d):
+                open(os.path.join(d, "2026-12-06.note.txt"), "w", encoding="utf-8").write("回测：样本不足\n")
+                rv = kr.review(d, 7, today=date(2026, 12, 6))
+        rush = next(g for g in rv["words"] if g["key"] == "RUSH_DID")
+        self.assertEqual(rush["words"][0], ("加仓", 3))
+        self.assertEqual(len(rush["words"]), len(config_words("RUSH_DID")))
+        md = kr.to_markdown(rv)
+        self.assertIn("## 词表全表", md)
+        self.assertIn("**态度·已冲进**（RUSH_DID", md)
+        self.assertIn("**本周回测**：回测：样本不足", md)
+        self.assertIn("个词一周 0 次（只列出）", kr.summary_line(rv))
+
     def test_run_daily_runs_weekly_review(self):
         sh = open(os.path.join(ROOT, "method", "automation", "run_daily.sh"), encoding="utf-8").read()
         self.assertIn("keyword_review.py", sh)
+
+
+class SearchWordTests(unittest.TestCase):
+    def test_no_bare_claude_and_no_x(self):
+        # 2026-12-04：X 已移除；小紅書 ant 搜尋詞只搜股票相關，不搜「Claude」單詞。
+        self.assertNotIn("x", config.SEARCH_KEYWORDS)
+        self.assertNotIn("Claude", config.SEARCH_KEYWORDS["xiaohongshu"]["ant"])
 
 
 if __name__ == "__main__":

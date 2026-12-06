@@ -29,7 +29,7 @@ SRC = os.path.join(ROOT, "data", "dashboard_data.json")
 OUT = os.path.join(ROOT, "docs")
 PAGE = os.path.join(ROOT, "frontend", "dashboard.html")
 
-DROP_KEYS = {"voices", "author", "url", "text", "title", "content"}   # 加上所有 *_quotes
+DROP_KEYS = {"voices", "author", "url", "text", "title", "content", "word_hits"}   # 加上所有 *_quotes
 RUN_KEEP = {"run_id", "started_at", "status", "total_posts", "sector_sum", "by_source", "missing_sources",
             "guba_missing_boards", "source_modes", "age_window", "dedup_cross_day", "macro_status",
             "alerts_fired", "alerts_enabled", "crawl_funnel", "xhs_missing_keywords"}
@@ -38,8 +38,8 @@ PUBLIC_NOTICE = ("公开版：只放占比和标签，不放原帖原话、用�
                  "下载仓库、用自己的 Chrome 登录状态跑流程，本机看板就是含原话的完整版。")
 PUBLIC_GUIDE = [   # 公开看板顶部「怎么用」（与 README「一页看懂」同一份文字，改时两处一起改）
     ('怎么抓', '用 Claude in Chrome 在你自己的 Chrome 读小红书搜索页、东方财富股吧；老虎社区和 Yahoo 收市价走公开接口。不用任何 API 或密钥，但小红书要你自己登录、滑块自己解，所以跑的时候 Mac、Chrome、Claude 桌面 app 要开着。'),
-    ('会不会自己改进', '每天运行自动记 logging，程序出错由排程里的 Claude 当场修；每周搜索词周检自动找出命中率低的词。改词表、换搜索词、改门槛只提建议，要你同意才改。'),
-    ('怎么算', '每帖按词表分冲进／逃出（已做 2 分、想做 1 分）、贪婪／恐慌、看多／看空；占比 ≥65% 冲进、≥55% 偏冲进、45–55% 拉锯，以此类推，不足 5 帖标样本不足。只算 7 天内、去重后的个人帖，新闻／教程／推广／加密货币不计；三项都最强且同向才报「极度看多／看空」。规则未经回测，不构成投资建议。'),
+    ('会不会自己改进', '每天运行自动记 logging，程序出错由排程里的 Claude 当场修；每天记搜索词命中率和最常见的词；每周一次总检（搜索词周检＋词表全表）找出命中率低的搜索词、一周没命中的词。改词表、换搜索词、改门槛只提建议，要你同意才改。'),
+    ('怎么算', '每帖按词表分冲进／逃出（已做 2 分、想做 1 分）、贪婪／恐慌、看多／看空；占比 ≥65% 冲进、≥55% 偏冲进、45–55% 拉锯，以此类推，不足 5 帖标样本不足。只算 7 天内、去重后的个人帖，新闻／教程／推广不计（币帖只在加密货币组计）；三项都最强且同向才报「极度看多／看空」。规则未经回测，不构成投资建议。'),
     ('GitHub 与公开看板', '仓库 github.com/Tsanhl/mom-index-retailer-public-（程序、说明、去掉原话的看板数据）；看板 https://tsanhl.github.io/mom-index-retailer-public-/，由原作者决定何时更新。下载后照 SETUP.md 设置，每天几点跑你自己定，本机看板是含原话、每天更新的完整版。'),
 ]
 AUTHOR = "Retail Investor Motive <Tsanhl@users.noreply.github.com>"

@@ -25,7 +25,8 @@ class ClassifyTests(unittest.TestCase):
         ("想抄底英伟达", "rush", "want", ""),
         ("被套了扛不住", "flush", "want", ""),
         ("卖了AMD买了英伟达", "mixed", "did", ""),
-        ("突发比特币大跌，加密货币市场超万人爆仓", "none", "", "crypto"),
+        ("突发比特币大跌，加密货币市场超万人爆仓", "none", "", "crypto"),     # 美股组：纯币帖不计
+        ("比特币加仓了，NVDA也买了", "rush", "did", ""),                       # 提到美股代码照算
         ("大摩：不要犹豫，现在就是买入美股的时候", "none", "", "news"),
         ("vix抄底指南", "none", "", "education"),
         ("还好没抄底英伟达", "none", "", ""),
@@ -119,6 +120,63 @@ def _results(rows, sector="nasdaq"):
                           "source_mark": {"xiaohongshu": "XHS", "guba": "GUBA"}[plat],
                           "published_at": "1小时前", "collected_at": now, "likes": i}, sector)
             for i, (t, plat, kw) in enumerate(rows)]
+
+
+class CryptoFlowTests(unittest.TestCase):
+    def test_crypto_ok_counts_coin_posts(self):
+        self.assertEqual(classify_flow("我今天抄底了比特币", crypto_ok=True)["flow"], "rush")
+        self.assertEqual(classify_flow("以太坊割肉了 亏麻了", crypto_ok=True)["flow"], "flush")
+        self.assertEqual(classify_flow("以太坊割肉了 亏麻了")["excluded"], "crypto")
+
+    def test_crypto_words(self):
+        """加密货币用语（用户 2026-12-06 批准）。"""
+        def f(t):
+            r = classify_flow(t, "xiaohongshu", crypto_ok=True, need_crypto=True)
+            return r["flow"], r["stage"]
+        self.assertEqual(f("我一直在定投比特币"), ("rush", "did"))
+        self.assertEqual(f("我在囤币 eth"), ("rush", "did"))
+        self.assertEqual(f("开多 大饼"), ("rush", "did"))
+        self.assertEqual(f("我准备做多 btc"), ("rush", "want"))
+        self.assertEqual(f("勇敢做多 btc"), ("none", ""))             # 单独「做多」只在本人说时算
+        self.assertEqual(f("我准备上车以太坊"), ("rush", "want"))
+        self.assertEqual(f("带你上车比特币"), ("none", ""))            # 上车只在本人说时算
+        self.assertEqual(f("停止定投比特币了"), ("flush", "did"))       # 不再算定投
+        self.assertEqual(f("比特币空仓了"), ("flush", "did"))
+        self.assertIn("leverage", classify_flow("合约空回本 btc", crypto_ok=True)["flags"])
+        self.assertEqual(classify_flow("大饼跳水了，割肉")["excluded"], "crypto")   # 美股组：大饼也算币帖
+
+    def test_stop_words_negate(self):
+        self.assertEqual(classify_flow("停止加仓纳指了")["flow"], "none")
+
+    def test_dca_and_long_words_need_action_or_self(self):
+        """周检核对后收紧（2026-12-06）：单独「定投」「做多」多是内容帖或产品名。"""
+        self.assertEqual(classify_flow("英伟达定投+1")["stage"], "did")
+        self.assertEqual(classify_flow("定投第29周｜涨了一周，最后还是绿了")["flow"], "rush")
+        self.assertEqual(classify_flow("VOO vs QQQM：定投10年，收益差多少")["flow"], "none")
+        self.assertEqual(classify_flow("硅谷居士：定投还是梭哈？")["flow"], "none")
+        self.assertEqual(classify_flow("三倍做多纳指TQQQ到底会不会清零？")["flow"], "none")
+        self.assertEqual(classify_flow("特靠谱，英伟达，做多，做空，赚翻了")["flow"], "none")
+        self.assertEqual(classify_flow("特朗普:今天我支持，明天我反对，做空做多信手拈来 NVDA")["flow"], "none")
+        self.assertEqual(classify_flow("承接是真强继续做多 NVDA")["stage"], "did")
+        self.assertEqual(classify_flow("2月1号做空仓位和价格 NVDA")["flow"], "none")   # 「做空仓位」不是空仓
+
+    def test_crypto_etf_board_counts_as_btc(self):
+        rs = _results([("IBIT 今天又加仓了", "guba", "usIBIT"), ("割肉了，比特币扛不住", "xiaohongshu", "比特币清仓")],
+                      sector="crypto")
+        tf = {d["symbol"]: d for d in ticker_flow({"crypto": rs}, named=["BTC", "ETH"])}
+        self.assertEqual(tf["BTC"]["posts"], 2)
+        self.assertNotIn("IBIT", tf)
+
+
+class WordHitsTest(unittest.TestCase):
+    def test_counts_each_post_once_and_skips_excluded(self):
+        from analyzer.flow import rules_version, word_hits
+        rs = _results([("我加仓了纳指，看好", "xiaohongshu", "纳指"), ("加仓加仓QQQ", "xiaohongshu", "纳指"),
+                       ("华尔街大摩加仓纳指", "xiaohongshu", "纳指")])
+        wh = word_hits({"nasdaq": rs, "us_semis": rs[:1]})          # 同帖两组都有：只算一次
+        self.assertEqual(wh["态度"]["加仓"], 2)                      # 新闻帖不算
+        self.assertEqual(wh["看法"].get("看好"), 1)
+        self.assertRegex(rules_version(), r"^[0-9a-f]{8}$")
 
 
 class AggregateTests(unittest.TestCase):

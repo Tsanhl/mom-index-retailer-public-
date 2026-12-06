@@ -33,7 +33,7 @@ def _voice(r) -> Dict:
 
 def voices(results: List) -> Dict:
     """贪婪端（情绪分最高，同分按赞数）与恐慌端（情绪分最低）各取 VOICES_PER_SIDE 条原声。
-    新闻／机构、加密货币（未提美股代码）、教学帖与垃圾帖不入原声。"""
+    不计的帖（新闻／机构、美股组里的纯币帖、教学）与垃圾帖不入原声。"""
     results = [r for r in results if not getattr(r, "flow_excluded", "") and getattr(r, "level", "") != "垃圾帖"]
     greed = sorted([r for r in results if getattr(r, "emotion", 0) > 0],
                    key=lambda r: (-r.emotion, -getattr(r, "likes", 0)))

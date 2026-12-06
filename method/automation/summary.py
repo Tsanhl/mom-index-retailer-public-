@@ -2,6 +2,7 @@
   method/automation/summaries/<日期>.md（完整摘要，含原文）
   method/automation/summaries/<日期>.message.txt（给用户的简讯，几行）→ 经 notify.py 发到用户选的地方
   logging/<日期>/log.md 记一行「每日运行检查」（有问题写问题，同日重跑只更新那一行）
+  和一行「每日搜索词与词表」（各组搜索词命中率、今天最常见的词；换词、改词表看每周周检）
 
 用法：
   python3 method/automation/summary.py            # 写摘要＋发简讯＋记 logging＋打开摘要档
@@ -9,7 +10,7 @@
   python3 method/automation/summary.py --quiet    # 只写摘要与简讯档（测试、无图形界面时；不发、不记 logging）
 
 主题（用户 2026-12-04）：「散户现在的态度（今天最新）」——态度（冲进／逃出）＋情绪（贪婪／恐慌）。
-一句话 → 今日警报（极度看多／极度看空）→ 1. 整体 → 2. 各板块 → 3. 个股 → 4. 问题。
+一句话 → 今日警报（极度看多／极度看空）→ 1. 整体 → 2. 各板块 → 3. 个股 → 4. 问题 → 5. 搜索词与词表。
 只读数据、不改数据。
 """
 import argparse
@@ -25,10 +26,10 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 DATA = os.path.join(ROOT, "data", "dashboard_data.json")
 OUT_DIR = os.path.join(HERE, "summaries")
 
-FOCUS = ["NVDA", "AMD", "ANT"]          # 用户点名的个股，排最前
+FOCUS = ["NVDA", "AMD", "ANT"]          # 用户点名的个股，排最前（BTC、ETH 列在加密货币组下面）
 SRC = {"xiaohongshu": "XHS", "XHS": "XHS", "guba": "股吧", "GUBA": "股吧", "tiger": "老虎", "TIGER": "老虎"}
 FLAGS = {"leverage": "杠杆", "short_bet": "做空·方向已反转", "newbie": "新手", "big_money": "重仓"}
-EXCL = {"news": "新闻", "crypto": "加密货币", "education": "教程", "a_share": "只谈 A 股／港股", "promo": "推广／荐股"}
+EXCL = {"news": "新闻", "crypto": "美股组里的币帖", "off_topic": "没提币（模糊搜索带回来）", "education": "教程", "a_share": "只谈 A 股／港股", "promo": "推广／荐股"}
 
 
 def _quote(q: Dict) -> str:
@@ -206,7 +207,7 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
     L.append("")
     L.append("> **态度**＝冲进还是逃出：按帖子里的买卖用词分类（已做算 2 倍）。**情绪**＝贪婪还是恐慌：按个人帖里的情绪词（梭哈、赢麻／割肉、亏麻…）。"
              "**看法**＝看多还是看空：帖子说会涨还是会跌（不是买卖，问句不算）。"
-             "新闻、加密货币、教程、只谈 A 股／港股的帖都不算。不足 5 帖标「样本不足」但照给平均，不足 10 帖原文全列。"
+             "新闻、教程、只谈 A 股／港股的帖都不算（币帖只在加密货币组算，该组的小红书帖要提到币）。不足 5 帖标「样本不足」但照给平均，不足 10 帖原文全列。"
              + (BACKTEST_NOTE if os.path.isdir(BACKTEST_DIR) else "规则未经回测，不构成投资建议。"))
     L.append("")
 
@@ -214,9 +215,10 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
     al = data.get("alerts") or []
     L += ["## 一句话", ""]
     L += [f"- 🔔 **警报：{a.get('message', '')}**" for a in al]   # AGENTS 汇报格式：有警报先列
-    L.append(f"- **整体：{_both(fa)}**")
+    L.append(f"- **整体（美股）：{_both(fa)}**")
     for k in keys:
         L.append(f"- {names.get(k, k)}：{_both((sectors.get(k) or {}).get('flow'))}")
+        L += [f"  - {sym}：{_both(sf)}" for sym, sf in ((sectors.get(k) or {}).get("subs") or {}).items()]
     if mixed(fa):
         L.append(f"- {MIXED_NOTE}")
     L.append("")
@@ -226,7 +228,7 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
         L += ["## 🔔 今日警报（极度看多／极度看空）", ""] + [f"- {a.get('message', '')}" for a in al] + [""]
 
     # 1. 整体
-    L += ["## 1. 整体", "", f"- 态度：{_flow_line(fa)}", f"- 情绪：{_emo_line(fa)}", f"- 看法：{_stance_line(fa)}"]
+    L += ["## 1. 整体（美股）", "", f"- 态度：{_flow_line(fa)}", f"- 情绪：{_emo_line(fa)}", f"- 看法：{_stance_line(fa)}"]
     if fa and fa.get("last48h"):
         e48 = (fa.get("emotion") or {}).get("last48h") or {}
         L.append(f"- 近 48 小时：冲进 {fa['last48h'].get('rush', 0)} · 逃出 {fa['last48h'].get('flush', 0)}"
@@ -244,7 +246,13 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
         L.append(f"- 态度：{_flow_line(s.get('flow'))}")
         L.append(f"- 情绪：{_emo_line(s.get('flow'))}")
         L.append(f"- 看法：{_stance_line(s.get('flow'))}")
-        L += ["  " + q for q in _quotes(s.get("flow"), 4, 2, 2)]
+        subs = s.get("subs") or {}
+        if subs:   # 加密货币：组只给合计，原文按子项列（用户 2026-12-06）
+            for sym, sf in subs.items():
+                L += ["", f"#### {names.get(k, k)} · {sym}", f"- 态度：{_flow_line(sf)}", f"- 情绪：{_emo_line(sf)}",
+                      f"- 看法：{_stance_line(sf)}"] + ["  " + q for q in _quotes(sf, 4, 2, 2)]
+        else:
+            L += ["  " + q for q in _quotes(s.get("flow"), 4, 2, 2)]
         L.append("")
 
     # 3. 个股
@@ -302,16 +310,19 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
     if ov.get("posts"):   # 是说明不是问题：不进简讯、不进 logging
         L.append(f"- 说明：{ov['posts']} 帖同时出现在多个板块（两边都算）")
     L.append("")
+    kw = keyword_lines(data, names)
+    L += ["## 5. 搜索词与词表（每天记录；换词、改词表看每周周检，要用户同意）", ""] + [f"- {x}" for x in kw] + [""]
 
     # 简讯（用户 2026-12-05：只要态度、情绪、看法〔整体＋各板块〕、个股、警报；不要链接）
     msg = [f"散户态度 {date}（% ＝该方向占比）"]
     if al:   # 极度看多／极度看空（严格：三项都是最强一级）放最前
         msg.append("🔔 警报：" + "；".join(a.get("message", "") for a in al))
-    msg.append(f"整体：{_both(fa)}")
+    msg.append(f"整体（美股）：{_both(fa)}")
     for k in keys:
         f = (sectors.get(k) or {}).get("flow")
         if f:
             msg.append(f"{names.get(k, k)}：{_both(f)}")
+            msg += [f"  · {sym}：{_both(sf)}" for sym, sf in ((sectors.get(k) or {}).get("subs") or {}).items()]
     focus = [s for s in FOCUS if s in by_sym]
     if focus:
         msg.append("个股：" + "；".join(
@@ -319,8 +330,40 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
             for s in focus))
     if need_action:
         msg.append("⚠️ 提醒：" + "；".join(need_action))
-    return {"date": date, "markdown": "\n".join(L),
+    return {"date": date, "markdown": "\n".join(L), "keywords": kw,
             "issues": issues, "message": "\n".join(msg), "run_id": m.get("run_id")}
+
+
+KW_MARK = "每日搜索词与词表"
+KW_MIN_POSTS = 5   # 今天搜回不到 5 帖的词不算进平均（太少，一两帖就跳很大）
+
+
+def keyword_lines(data: Dict, names: Dict[str, str]) -> List[str]:
+    """每天记一次：各组小红书搜索词「含看法」命中率（平均、最高、最低）＋今天最常见的态度／看法／情绪词。"""
+    out = []
+    by: Dict[str, List[Dict]] = {}
+    for k in data.get("keyword_yield") or []:
+        if k.get("source") == "XHS" and k.get("current", True) and k.get("posts", 0) >= KW_MIN_POSTS:
+            by.setdefault(k.get("sector", ""), []).append(k)
+    for sec in [s for s in names if s in by] + [s for s in by if s not in names]:
+        ks = sorted(by[sec], key=lambda k: k.get("stance_yield_pct", 0))
+        avg = sum(k.get("stance_yield_pct", 0) for k in ks) / len(ks)
+        out.append(f"搜索词·{names.get(sec, sec)}：{len(ks)} 个词平均 {avg:.0f}%（最高 {ks[-1]['keyword']} {ks[-1].get('stance_yield_pct')}%，"
+                   f"最低 {ks[0]['keyword']} {ks[0].get('stance_yield_pct')}%）")
+    wh = data.get("word_hits") or {}
+    for cat in ("态度", "看法", "情绪"):
+        top = list((wh.get(cat) or {}).items())[:6]
+        if top:
+            out.append(f"词表·{cat}最常见：" + "、".join(f"{w} {n}" for w, n in top))
+    return out or ["今天没有搜索词／词表数据"]
+
+
+def log_keywords(res: Dict, log_root: Optional[str] = None) -> str:
+    """logging/<日期>/log.md 记一行「每日搜索词与词表」（同日重跑只更新那一行）。"""
+    sys.path.insert(0, HERE)
+    from logbook import upsert_row
+    return upsert_row(res["date"], KW_MARK, "：" + "；".join(res.get("keywords") or []),
+                      "**只记录**：换词、改词表看每周周检（要用户同意）", "config.py、analyzer/flow_keywords.json", log_root)
 
 
 def log_daily(res: Dict, weekly: Optional[str] = None, log_root: Optional[str] = None) -> str:
@@ -393,6 +436,7 @@ def main(argv=None) -> int:
             if e:
                 print(f"简讯 {k} 发送失败：{e}", file=sys.stderr)
         print("已记 " + os.path.relpath(log_daily(res, wk), ROOT))
+        log_keywords(res)
         if not a.no_open:
             subprocess.run(["open", path], check=False)
     return 0

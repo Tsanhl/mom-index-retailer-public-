@@ -29,7 +29,7 @@ def sample():
             "ticker_flow": [{"symbol": "NVDA", "label": "偏冲进", "rush": 9, "flush": 5, "rush_quotes": [Q]}],
             "alerts": [{"type": "EXTREME_BULL", "message": "NVDA极度看多：…（冲 9 : 逃 1）"}],
             "run_manifest": {"run_id": "x", "status": "success", "total_posts": 10, "raw_file": "a.jsonl",
-                             "capture_warnings": ["/Users/someone/x"], "collection_errors": {"tiger": "/Users/a/b 超时"}}}
+                             "collection_errors": {"tiger": "/Users/a/b 超时"}}}
 
 
 class PublicViewTest(unittest.TestCase):
@@ -39,6 +39,18 @@ class PublicViewTest(unittest.TestCase):
         for bad in ("某网友", "xiaohongshu.com", "今天梭哈纳指了", "_quotes", "voices", "/Users/", "raw_file"):
             self.assertNotIn(bad, s)
         self.assertTrue(out["public"] is True and out["public_notice"])
+
+    def test_strips_quotes_in_subsections(self):   # 加密货币组的 BTC、ETH 子项也不放原话
+        d = sample()
+        d["latest"]["sectors"]["crypto"] = {"flow": d["flow_all"], "subs": {"BTC": d["flow_all"]}}
+        out = pp.public_view(d)
+        self.assertNotIn("_quotes", json.dumps(out, ensure_ascii=False))
+        self.assertEqual(out["latest"]["sectors"]["crypto"]["subs"]["BTC"]["label"], "偏冲进")
+
+    def test_drops_word_hits(self):   # 每日词表命中只给本机 logging 用
+        d = sample()
+        d["word_hits"] = {"态度": {"加仓": 3}}
+        self.assertNotIn("word_hits", pp.public_view(d))
 
     def test_keeps_labels_and_numbers(self):
         out = pp.public_view(sample())

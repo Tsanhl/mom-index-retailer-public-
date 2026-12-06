@@ -78,7 +78,7 @@ def load_capture(source: str, day: Optional[str] = None, data_dir: str = DATA_DI
     不靜默丟棄：不在現行板塊的列、無正文／無 id 的列丟棄，數目一律記入 stats
     （傳入 dict 會原地填入）：rows_total／dropped_unknown_sector／dropped_empty／deduped
     （日內去重數，`dedupe_posts` 按 (platform, id)／(platform, title) 計）
-    ／dropped_bad_keyword（config.XHS_BAD_KEYWORDS 停用词的列）／sectors。
+    ／dropped_bad_keyword（config.XHS_BAD_KEYWORDS 停用词的列）／rows_by_sector（各组抓回列数）／sectors。
     """
     with open(capture_path(source, day, data_dir), encoding="utf-8") as f:
         doc = json.load(f)
@@ -88,8 +88,10 @@ def load_capture(source: str, day: Optional[str] = None, data_dir: str = DATA_DI
     n_unknown = 0
     n_empty = 0
     n_bad_kw = 0
+    by_sector: Dict[str, int] = {}
     for r in doc.get("rows", []):
         n_total += 1
+        by_sector[r.get("sector") or ""] = by_sector.get(r.get("sector") or "", 0) + 1
         if r.get("keyword") in XHS_BAD_KEYWORDS:  # 停用词（config.XHS_BAD_KEYWORDS）
             n_bad_kw += 1
             continue
@@ -124,6 +126,7 @@ def load_capture(source: str, day: Optional[str] = None, data_dir: str = DATA_DI
                      - sum(len(v) for v in deduped.values()))
         stats.update({
             "rows_total": n_total,
+            "rows_by_sector": by_sector,
             "dropped_unknown_sector": n_unknown,
             "dropped_empty": n_empty,
             "dropped_bad_keyword": n_bad_kw,

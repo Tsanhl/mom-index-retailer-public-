@@ -33,44 +33,50 @@ def _int_env(name: str, default: int) -> int:
 
 
 # ------------------------------------------------------------------
-# 板塊：唯一來源。
-# 2026-12-03 用戶指示（同日三次）：刪 CPO；只看美股（"we focus on us market"）；最後定為三組——
-#   美股大盘 = 纳斯达克／SPY／QQQ（"spy qqq these are as a category for the broad"）
-#   美股半导体 = SOXX／SMH／AMD／NVDA（"full section of semis"）
-#   Anthropic 單獨一組（"ant as separate"）
-# 黃金、A 股半導體 ETF 已刪。2026-12-04 用戶：來源改為「小紅書＋股吧」，X 移除；股吧用東財美股吧（guba_boards）。
-# 鍵名 nasdaq 沿用（接舊記錄）；半導體用新鍵 us_semis，
-# 不沿用舊 semiconductor（那是 A 股 ETF 512480，混在同一條歷史線會誤導）。
-# symbols：該組包含的美股代碼，看板顯示，並供「其他高進場意欲標的」排除本組已有代碼。
-# 順序即看板與程式的展示順序。
+# 板块：唯一来源，顺序即看板与程序的展示顺序。
+#   美股大盘＝纳斯达克／SPY／QQQ；美股半导体＝SOXX／SMH／AMD／NVDA；Anthropic 单独一组（用户 2026-12-03）。
+#   加密货币＝BTC、ETH 两个子项（用户 2026-12-06）；asset="crypto" 的组里，加密货币帖照算（其他组不计）。
+# symbols：该组点名的代码（看板「个股」有 1 帖就列）；guba_boards：东财股吧代码（us＋代码）；
+# tiger_symbols：老虎社区代码（缺省＝symbols 去掉指数）；expected_sources：缺了要报缺来源的来源；
+# subsections：组下再分的子项（帖里提到该代码、或来自该代码的吧／页才算进子项）。
 # ------------------------------------------------------------------
 SECTORS: Dict[str, Dict] = {
     "nasdaq": {
         "name": "美股大盘",
         "symbols": ["SPY", "QQQ", "^NDX"],
         "color": "#06b6d4",
-        "expected_sources": ["XHS", "GUBA"],  # 老虎社区是附加来源，缺了不发警报（记 manifest collection_errors）
-        # 東財美股吧代碼（us＋代碼；2026-12-04 實測可讀）。
+        "expected_sources": ["XHS", "GUBA"],
         "guba_boards": ["usQQQ", "usSPY"],
     },
     "us_semis": {
         "name": "美股半导体",
         "symbols": ["SOXX", "SMH", "AMD", "NVDA"],
         "color": "#34d399",
-        "expected_sources": ["XHS", "GUBA"],  # 老虎社区是附加来源，缺了不发警报（记 manifest collection_errors）
-        # 東財美股吧代碼（us＋代碼；2026-12-04 實測可讀）。
+        "expected_sources": ["XHS", "GUBA"],
         "guba_boards": ["usNVDA", "usAMD", "usSOXX", "usSMH"],
     },
     "ant": {
         "name": "Anthropic",
         "symbols": ["ANT"],
         "color": "#f472b6",
-        "expected_sources": ["XHS", "GUBA"],  # 老虎社区是附加来源，缺了不发警报（记 manifest collection_errors）
-        # 東財美股吧代碼（us＋代碼；2026-12-04 實測可讀）。
+        "expected_sources": ["XHS", "GUBA"],
         "guba_boards": ["usANT"],
-        # 2026-12-04 用户批准多抓：ANT 帖少，usANT 翻 6 页（第 4 页已回到约 12 天前，
-        # 超过 7 天的页会提早停）。其他组仍用 GUBA_PAGES。
+        # ANT 帖少，usANT 翻 6 页（用户 2026-12-04 批准；超过 7 天的页提早停）。其他组用 GUBA_PAGES。
         "guba_pages": 6,
+    },
+    "crypto": {
+        "name": "加密货币",
+        "symbols": ["BTC", "ETH"],
+        "asset": "crypto",
+        # 子项：看板与摘要在加密货币组下各列 BTC、ETH（自己的占比与原文）；组的整体计算照旧用全组的帖。
+        "subsections": ["BTC", "ETH"],
+        "color": "#f59e0b",
+        "expected_sources": ["XHS", "GUBA"],
+        # 东财没有币本身的吧：比特币现货 ETF（IBIT）吧最活跃（7 天约 60 帖，帖算 BTC）；期货 ETF（BITO）7 天 5 帖、
+        # 以太坊 ETF 吧（ETHA、ETH）7 天几乎没帖，都不抓（2026-12-06 实测）。
+        "guba_boards": ["usIBIT"],
+        # 老虎社区：BTC、ETH 页（灰度迷你信托）＋ IBIT、ETHA 现货 ETF；ETF 的帖分别算 BTC、ETH。
+        "tiger_symbols": ["BTC", "ETH", "IBIT", "ETHA"],
     },
 }
 
@@ -92,11 +98,15 @@ GUBA_SECTORS: Dict[str, Dict] = {
     if v.get("guba_boards")
 }
 
-# 老虎社区代码表（collectors/tiger_collector.py 用）：各组 symbols 去掉指数（^NDX）。
+# 老虎社区是附加来源：缺了不报缺来源（记 manifest collection_errors）。
+# 代码表（collectors/tiger_collector.py 用）：tiger_symbols，缺省＝symbols 去掉指数（^NDX）。
 TIGER_SECTORS: Dict[str, Dict] = {
-    k: {"name": v["name"], "symbols": [s for s in v["symbols"] if not s.startswith("^")]}
+    k: {"name": v["name"], "symbols": list(v.get("tiger_symbols") or [s for s in v["symbols"] if not s.startswith("^")])}
     for k, v in SECTORS.items()
 }
+
+# 加密货币组（asset="crypto"）：这些组里提到币的帖照算；其他组的纯币帖不计（analyzer/flow.classify_flow）。
+CRYPTO_SECTORS = {k for k, v in SECTORS.items() if v.get("asset") == "crypto"}
 
 # ------------------------------------------------------------------
 # 小紅書搜尋詞（只有小紅書用關鍵詞；股吧按代碼分吧，不用關鍵詞）。
@@ -126,6 +136,14 @@ SEARCH_KEYWORDS: Dict[str, Dict[str, List[str]]] = {
         # 2026-12-04 第一次搜索词周检（用户：可以换）：删 ANT止损（7.7%）；停用的 ANT 词没有 ≥10% 的，先 9 个词。
         "ant": ["ANT持仓", "ANT股票", "ANT收益", "ANT美股", "Anthropic割肉",
                 "Anthropic股价", "ANT加仓", "做空ANT", "买ANT"],
+        # 2026-12-06 试抓 16 个候选词，按「态度＋看法」命中率取前 10（比特币清仓 15%、以太坊加仓 14%、买以太坊 13%…
+        # 买比特币 7%）；不用：比特币割肉 6%、币圈抄底 6%、币圈亏了 6%、BTC抄底 2%、加密货币抄底 2%、比特币抄底 0%。
+        # 以太坊词搜回来多是比特币或大盘帖（本周小红书以太坊讨论少）。同日再试 8 个以太坊词（用户批准），
+        # 每词约 50 帖里提到以太坊的：以太坊 6、以太坊定投／ETH爆仓／ETH加仓／以太坊行情 各 2、以太坊被套 1；
+        # 以太坊亏了（0）换成以太坊。不用：ETH（多是苏黎世联邦理工 ETH Zurich）、姨太（多是影视剧）；
+        # 股吧以太坊 ETF 吧（usETHA）近 7 天只有 1 帖，不加。
+        "crypto": ["比特币清仓", "以太坊加仓", "买以太坊", "比特币加仓", "以太坊",
+                   "以太坊清仓", "比特币亏了", "ETH抄底", "以太坊抄底", "买比特币"],
     },
 }
 
@@ -192,9 +210,14 @@ MACRO_TICKERS: Dict[str, Dict] = {
         "note": "",
     },
     "ant": {
-        # Anthropic 於 2026-11-19 在 Nasdaq 上市（Yahoo ANT），對照其本身收市價。
         "symbol": "ANT",
         "name": "Anthropic",
+        "note": "",
+    },
+    "crypto": {
+        # 币本身（Yahoo BTC-USD），不是同名的灰度迷你信托 BTC；24 小时交易，日线收市按 UTC 0 点。
+        "symbol": "BTC-USD",
+        "name": "比特币（美元）",
         "note": "",
     },
 }

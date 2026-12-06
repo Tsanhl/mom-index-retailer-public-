@@ -50,7 +50,8 @@ EMOTION_SKIP_PATTERNS = [_re.compile(x) for x in _KEYWORDS.get("EMOTION_SKIP_PAT
 # - 其他詞（中文）：子串匹配；單字詞先剔除排除複合詞再匹配。
 import re as _re
 
-from analyzer.flow import _finditer, _negated, age_hours, classify_flow, classify_stance  # noqa: E402  (2026-12-04)
+from analyzer.flow import _finditer, _negated, age_hours, classify_flow, classify_stance  # noqa: E402
+from config import CRYPTO_SECTORS  # noqa: E402
 
 _ASCII_LETTER = _re.compile(r"[A-Za-z]")
 _PATTERN_CACHE: Dict[str, object] = {}
@@ -170,10 +171,12 @@ def analyze_post(post: Dict, sector: str) -> AnalysisResult:
 
     # 0b. 情绪分与进场意欲（2026-12-03）
     result.emotion, result.greed_hits, result.fear_hits = emotion_score(full_text)
-    # 冲进／逃出（2026-12-04）：「想进场」改为跟随冲进分类——有否定（还好没抄底）、
-    # 新闻／加密货币／教学帖不再算想进场。entry_hits 保留旧词表命中供核对。
+    # 冲进／逃出：「想进场」跟随冲进分类——有否定（还好没抄底）、新闻／教学帖、美股组里的纯币帖不算。
     result.entry_hits = [w for w in ENTRY_KEYWORDS if _kw_in(w, full_text)]
-    _flow = classify_flow(full_text, platform=post.get("platform", ""))
+    # 加密货币组：币帖照算；小红书帖还要真的提到币（股吧、老虎按吧／代码页抓，本来就是该币的帖）。
+    _crypto = sector in CRYPTO_SECTORS
+    _flow = classify_flow(full_text, platform=post.get("platform", ""), crypto_ok=_crypto,
+                          need_crypto=_crypto and post.get("platform") == "xiaohongshu")
     result.flow = _flow["flow"]
     result.flow_stage = _flow["stage"]
     result.flow_strength = _flow["strength"]
