@@ -79,7 +79,7 @@ def load_dotenv(path: str = "") -> str:
 # module level (ALERTS_ENABLED, POST_MAX_AGE_DAYS, …).
 load_dotenv()
 
-# 平台代碼 → 分來源標記，唯一來源為 config.PLATFORM_MARKS。
+# 平台代码 → 分来源标记，唯一来源为 config.PLATFORM_MARKS。
 import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import PLATFORM_MARKS as PLATFORM_MARK
@@ -138,24 +138,24 @@ def dedupe_posts(posts: List[Dict]) -> List[Dict]:
 
 
 # ------------------------------------------------------------------
-# 跨日去重：同一真實帖文連續多日出現只計一次。
-# 鍵定義沿用 dedupe_posts：(platform, id) 優先，後備 (platform, title)，
-# 不另發明一套鍵。狀態持久化於 data/dedup_seen.json。
+# 跨日去重：同一真实帖文连续多日出现只计一次。
+# 键定义沿用 dedupe_posts：(platform, id) 优先，后备 (platform, title)，
+# 不另发明一套键。状态持久化于 data/dedup_seen.json。
 # ------------------------------------------------------------------
 DEDUP_SEEN_FILENAME = "dedup_seen.json"
 
 
 def _seen_state() -> Dict:
-    """新建空的去重狀態：id 鍵與標題鍵各一組 dict，鍵 → 首次見到日期。
+    """新建空的去重状态：id 键与标题键各一组 dict，键 → 首次见到日期。
 
-    另帶 "expired_readmitted" 計數（本輪因過期而重新計入的帖文數，
-    供 pipeline 寫入 manifest；不存檔）。
+    另带 "expired_readmitted" 计数（本轮因过期而重新计入的帖文数，
+    供 pipeline 写入 manifest；不存档）。
     """
     return {"seen_ids": {}, "seen_titles": {}, "expired_readmitted": 0}
 
 
 def _as_date(value) -> "date | None":
-    """把 date／"YYYY-MM-DD" 字串轉為 date，轉不到回傳 None。"""
+    """把 date／"YYYY-MM-DD" 字串转为 date，转不到回传 None。"""
     from datetime import date as _date
 
     if isinstance(value, _date):
@@ -169,7 +169,7 @@ def _as_date(value) -> "date | None":
 
 
 def _today(value=None) -> "date":
-    """測試可注入的「當日」：預設為本地當日；可傳 date 或 ISO 字串。"""
+    """测试可注入的「当日」：预设为本地当日；可传 date 或 ISO 字串。"""
     from datetime import date as _date
 
     parsed = _as_date(value)
@@ -177,10 +177,10 @@ def _today(value=None) -> "date":
 
 
 def _is_expired(first_seen, today, ttl_days: int) -> bool:
-    """首次見到日期與當日相差 >= ttl_days 日者視為過期。
+    """首次见到日期与当日相差 >= ttl_days 日者视为过期。
 
-    例：TTL = 8（config.DEDUP_TTL_DAYS）時，首次見到 D，D+1…D+7 仍被濾，D+8 起可重新計入。
-    日期缺失或無法解析者視為未過期（寧可多濾，不可誤放）。
+    例：TTL = 8（config.DEDUP_TTL_DAYS）时，首次见到 D，D+1…D+7 仍被滤，D+8 起可重新计入。
+    日期缺失或无法解析者视为未过期（宁可多滤，不可误放）。
     """
     seen_date = _as_date(first_seen)
     if seen_date is None:
@@ -189,13 +189,13 @@ def _is_expired(first_seen, today, ttl_days: int) -> bool:
 
 
 def _seen_today_or_later(first_seen, today) -> bool:
-    """首次見到日期 >= 當日（即當日首見）時為 True；無法解析時為 False。"""
+    """首次见到日期 >= 当日（即当日首见）时为 True；无法解析时为 False。"""
     seen_date = _as_date(first_seen)
     return seen_date is not None and seen_date >= today
 
 
 def _load_seen_entries(entries):
-    """讀一組 seen 條目 [platform, key, "YYYY-MM-DD"] 為 {鍵: 首次見到日期字串}；格式不對的條目略過。"""
+    """读一组 seen 条目 [platform, key, "YYYY-MM-DD"] 为 {键: 首次见到日期字串}；格式不对的条目略过。"""
     out = {}
     for entry in entries or []:
         try:
@@ -212,13 +212,13 @@ def _load_seen_entries(entries):
 
 
 def load_seen(data_dir: str) -> Dict:
-    """讀 data/dedup_seen.json，缺檔或損壞時回傳空狀態（不拋錯）。
+    """读 data/dedup_seen.json，缺档或损坏时回传空状态（不抛错）。
 
-    檔案格式：{"updated": ISO時間, "ttl_days": 8,
+    档案格式：{"updated": ISO时间, "ttl_days": 8,
     "seen_ids": [[platform, id, "YYYY-MM-DD"], ...],
     "seen_titles": [[platform, title, "YYYY-MM-DD"], ...]}。
-    注意：讀檔時不清理過期條目——過期判斷與重新計入計數由
-    dedupe_posts_cross_day 負責；清理在 save_seen 時做。
+    注意：读档时不清理过期条目——过期判断与重新计入计数由
+    dedupe_posts_cross_day 负责；清理在 save_seen 时做。
     """
     seen = _seen_state()
     path = os.path.join(data_dir, DEDUP_SEEN_FILENAME)
@@ -235,10 +235,10 @@ def load_seen(data_dir: str) -> Dict:
 
 
 def save_seen(data_dir: str, seen: Dict, today=None, ttl_days: int = None) -> str:
-    """把去重狀態寫入 data/dedup_seen.json（排序後存檔，方便 diff）。
+    """把去重状态写入 data/dedup_seen.json（排序后存档，方便 diff）。
 
-    寫入時清理已過期條目（首次見到日期與當日相差 >= TTL 日），
-    避免 seen 檔無限增長。today 可注入供測試；預設為本地當日。
+    写入时清理已过期条目（首次见到日期与当日相差 >= TTL 日），
+    避免 seen 档无限增长。today 可注入供测试；预设为本地当日。
     """
     from config import DEDUP_TTL_DAYS as _default_ttl
 
@@ -267,20 +267,20 @@ def save_seen(data_dir: str, seen: Dict, today=None, ttl_days: int = None) -> st
 
 def dedupe_posts_cross_day(posts: List[Dict], seen: Dict, today=None,
                            ttl_days: int = None) -> (List[Dict], Dict):
-    """跨日去重：濾掉 seen 內未過期的帖，回傳（保留帖文，更新後 seen）。
+    """跨日去重：滤掉 seen 内未过期的帖，回传（保留帖文，更新后 seen）。
 
-    規則（TTL = config.DEDUP_TTL_DAYS，現為 8 日；窗口調長時為窗口＋1）：
-    - 更新 seen 時只寫入被保留的帖（被濾掉者早已在 seen 內，無須重寫）。
-    - 鍵與 dedupe_posts 一致：(platform, id) 優先，後備 (platform, title)。
-    - 過期：某鍵首次見到日期與當日相差 >= TTL 日，該帖可重新計入，
-      首次見到日期更新為當日；seen["expired_readmitted"] 累計本輪
-      因過期而重新計入的帖文數（供 pipeline 寫入 manifest）。
-    - id 鍵與標題鍵各自獨立判斷過期：任一未過期鍵命中即濾掉。
-    - 當日首次見到的鍵不濾（2026-12-02 修正）：只有首次見到日期早於
-      當日者才算「前日已見」。否則同日重跑 pipeline 會把首輪已記入
-      seen 的帖全部濾掉（實測 50／50 被濾），
-      同一輪內跨板塊的同一帖亦會被後一板塊濾掉。TTL 語義不變：
-      D 日首見，D+1…D+7 濾，D+8 起重新計入（TTL 8 時）。
+    规则（TTL = config.DEDUP_TTL_DAYS，现为 8 日；窗口调长时为窗口＋1）：
+    - 更新 seen 时只写入被保留的帖（被滤掉者早已在 seen 内，无须重写）。
+    - 键与 dedupe_posts 一致：(platform, id) 优先，后备 (platform, title)。
+    - 过期：某键首次见到日期与当日相差 >= TTL 日，该帖可重新计入，
+      首次见到日期更新为当日；seen["expired_readmitted"] 累计本轮
+      因过期而重新计入的帖文数（供 pipeline 写入 manifest）。
+    - id 键与标题键各自独立判断过期：任一未过期键命中即滤掉。
+    - 当日首次见到的键不滤（2026-12-02 修正）：只有首次见到日期早于
+      当日者才算「前日已见」。否则同日重跑 pipeline 会把首轮已记入
+      seen 的帖全部滤掉（实测 50／50 被滤），
+      同一轮内跨板块的同一帖亦会被后一板块滤掉。TTL 语义不变：
+      D 日首见，D+1…D+7 滤，D+8 起重新计入（TTL 8 时）。
     """
     from config import DEDUP_TTL_DAYS as _default_ttl
 
@@ -292,7 +292,7 @@ def dedupe_posts_cross_day(posts: List[Dict], seen: Dict, today=None,
     for p in posts:
         key = (p.get("platform"), p.get("id"))
         title_key = (p.get("platform"), (p.get("title") or "").strip())
-        # 當日首次見到（first_seen >= 當日）不算前日已見：同日重跑冪等。
+        # 当日首次见到（first_seen >= 当日）不算前日已见：同日重跑幂等。
         id_seen = bool(p.get("id")) and key in seen["seen_ids"] \
             and not _seen_today_or_later(seen["seen_ids"][key], day)
         id_expired = id_seen and _is_expired(seen["seen_ids"][key], day, ttl_days)

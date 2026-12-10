@@ -37,8 +37,14 @@ _AMOUNT = re.compile(r"\d+(?:\.\d+)?\s*(?:w|W|万|k|K|刀)(?![A-Za-z])")
 NEG_WINDOW = 3
 
 
+_GAP = "[^，。！？；,.!?;\\s]{0,4}?"  # 词里的「…」：中间可夹 0–4 个字，不跨标点（「开了三倍空单」）
+
+
 def _finditer(kw: str, text: str):
-    """命中位置。英文词不分大小写、前后不可紧贴英文字母；中文子串。"""
+    """命中位置。英文词不分大小写、前后不可紧贴英文字母；中文子串；词里的「…」见 _GAP。"""
+    if "…" in kw:
+        pat = re.compile(_GAP.join(re.escape(part) for part in kw.split("…")), re.I)
+        return [m.start() for m in pat.finditer(text)]
     if kw.isascii() and _ASCII.search(kw):
         pat = re.compile(r"(?<![A-Za-z])" + re.escape(kw.strip()) + r"(?![A-Za-z])", re.I)
         return [m.start() for m in pat.finditer(text)]

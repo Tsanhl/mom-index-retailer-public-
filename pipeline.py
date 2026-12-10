@@ -51,9 +51,9 @@ DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 def _count_posts(all_posts):
     """按来源／板块统计帖数。
 
-    2026-12-04 審查：total／by_source 按 (platform, id) 去重——同一帖在兩個板塊
-    只算一帖（整體只計一次）；by_sector／by_source_sector 仍按板塊各計（兩邊都算），
-    sector_sum 為各板塊相加（含跨板塊重複）。"""
+    2026-12-04 审查：total／by_source 按 (platform, id) 去重——同一帖在两个板块
+    只算一帖（整体只计一次）；by_sector／by_source_sector 仍按板块各计（两边都算），
+    sector_sum 为各板块相加（含跨板块重复）。"""
     by_source = {}
     by_sector = {}
     by_source_sector = {}
@@ -99,7 +99,7 @@ def _missing_sources(all_posts):
 
 
 def _write_manifest(manifest):
-    """寫 data/run_manifest.json（最新一次），並追加一行至歷史檔。"""
+    """写 data/run_manifest.json（最新一次），并追加一行至历史档。"""
     os.makedirs(DATA_DIR, exist_ok=True)
     path = os.path.join(DATA_DIR, "run_manifest.json")
     with open(path, "w", encoding="utf-8") as f:
@@ -111,14 +111,14 @@ def _write_manifest(manifest):
 
 
 def _manifest_summary(manifest):
-    """dashboard_data.json 內附的最新運行摘要（只含看板需要的欄位）。"""
+    """dashboard_data.json 内附的最新运行摘要（只含看板需要的栏位）。"""
     counts = manifest.get("counts", {})
     return {
         "run_id": manifest.get("run_id"),
         "started_at": manifest.get("started_at"),
         "status": manifest.get("status"),
         "total_posts": counts.get("total"),
-        # 每來源條數（看板運行資訊區顯示分拆）。
+        # 每来源条数（看板运行资讯区显示分拆）。
         "by_source": counts.get("by_source", {}),
         "missing_sources": manifest.get("missing_sources", []),
         "guba_missing_boards": manifest.get("guba_missing_boards", {}),   # 股吧没抓到的吧（多半遇身份核实）
@@ -132,7 +132,7 @@ def _manifest_summary(manifest):
         "alerts_fired": manifest.get("alerts_fired"),
         "alerts_enabled": manifest.get("alerts_enabled"),
         "raw_file": manifest.get("raw_file"),
-        # 小紅書抓取檔丟棄數（無正文、日內重複、未知板塊、停用詞）。
+        # 小红书抓取档丢弃数（无正文、日内重复、未知板块、停用词）。
         "capture_drop_detail": manifest.get("capture_drop_detail", {}),
         "guba_stats": manifest.get("guba_stats", {}),
         "keyword_yield": manifest.get("keyword_yield", {}),
@@ -151,23 +151,23 @@ def _flow_brief(f):
 
 
 def run_macro_step(manifest, data_dir=DATA_DIR):
-    """宏觀收市價對照：
-    取價 → 存 data/macro/<YYYY-MM-DD>.json；離線或取不到時只記
-    缺失（manifest macro_status="missing" 及原因），絕不拋錯、
-    絕不令 pipeline 失敗。回傳 (status, reason)。"""
+    """宏观收市价对照：
+    取价 → 存 data/macro/<YYYY-MM-DD>.json；离线或取不到时只记
+    缺失（manifest macro_status="missing" 及原因），绝不抛错、
+    绝不令 pipeline 失败。回传 (status, reason)。"""
     try:
         _data, status, reason = update_macro(data_dir)
-    except Exception as e:  # 防守：update_macro 本身已承諾不拋錯
-        status, reason = "missing", f"宏觀步驟異常: {e}"
+    except Exception as e:  # 防守：update_macro 本身已承诺不抛错
+        status, reason = "missing", f"宏观步骤异常: {e}"
     manifest["macro_status"] = status
     manifest["macro_reason"] = reason
     manifest["macro_file"] = (
         f"{_data['date']}.json" if status == "ok" and _data else None
     )
     if status == "ok":
-        print(f"  宏觀收市價已取: {reason}")
+        print(f"  宏观收市价已取: {reason}")
     else:
-        print(f"  宏觀數據缺失（不影響 pipeline）: {reason}")
+        print(f"  宏观数据缺失（不影响 pipeline）: {reason}")
     return status, reason
 
 
@@ -201,7 +201,7 @@ def run_pipeline():
         "keyword_yield": {},
         "flow": {},
         "overlap": {},
-        # 小紅書抓取檔丟棄數（分項）。
+        # 小红书抓取档丢弃数（分项）。
         "capture_drop_detail": {},
     }
     stage = "collect"
@@ -211,15 +211,15 @@ def run_pipeline():
         print(f"   {started.strftime('%Y-%m-%d %H:%M:%S')}  run_id={run_id}")
         print("=" * 65)
 
-        # ===== 第1步: 读今日抓取档＋老虎（順序見 config.COLLECTION_ORDER） =====
+        # ===== 第1步: 读今日抓取档＋老虎（顺序见 config.COLLECTION_ORDER） =====
         print("\n📡 第1步: 数据采集（小红书 → 股吧 → 老虎社区）")
 
         all_posts = {}
         _crawled = {"xhs": 0, "guba": 0, "tiger": 0}   # 抓回的总条数（看板「抓取总数」，各组合计）
         _crawled_crypto = {"xhs": 0, "guba": 0, "tiger": 0}   # 其中加密货币组的（整体只算美股：看板整体格要扣掉）
 
-        # 小红书 — 第一来源：今日 Chrome 抓取檔（data/capture/<日>/xhs.json）。
-        # 無抓取檔 → 小紅書缺來源（2026-12-04 起不再有 API 後備）。
+        # 小红书 — 第一来源：今日 Chrome 抓取档（data/capture/<日>/xhs.json）。
+        # 无抓取档 → 小红书缺来源（2026-12-04 起不再有 API 后备）。
         print("  [小红书 · 第一来源]")
         try:
             if has_capture("xhs"):
@@ -229,7 +229,7 @@ def run_pipeline():
                 _crawled["xhs"] = sum(len(v) for v in xhs_data.values()) + sum(
                     _xhs_stats.get(k, 0) for k in ("dropped_unknown_sector", "dropped_empty", "deduped", "dropped_bad_keyword"))
                 _crawled_crypto["xhs"] = sum(n for s, n in _xhs_stats.get("rows_by_sector", {}).items() if s in CRYPTO_SECTORS)
-                # 分開記「無正文」（真正損失，如小紅書無標題卡片）與「日內重複」（無害）。
+                # 分开记「无正文」（真正损失，如小红书无标题卡片）与「日内重复」（无害）。
                 manifest["capture_drop_detail"]["xhs"] = {
                     "unknown_sector": _xhs_stats.get("dropped_unknown_sector", 0),
                     "empty": _xhs_stats.get("dropped_empty", 0),
@@ -237,9 +237,9 @@ def run_pipeline():
                     "bad_keyword": _xhs_stats.get("dropped_bad_keyword", 0),
                 }
                 print(f"  使用今日 Chrome 抓取：{sum(len(v) for v in xhs_data.values())} 条"
-                      f"（丟棄 {sum(manifest['capture_drop_detail']['xhs'].values())}："
-                      f"無正文 {_xhs_stats.get('dropped_empty', 0)}、日內重複 {_xhs_stats.get('deduped', 0)}、"
-                      f"未知板塊 {_xhs_stats.get('dropped_unknown_sector', 0)}、停用词 {_xhs_stats.get('dropped_bad_keyword', 0)}）")
+                      f"（丢弃 {sum(manifest['capture_drop_detail']['xhs'].values())}："
+                      f"无正文 {_xhs_stats.get('dropped_empty', 0)}、日内重复 {_xhs_stats.get('deduped', 0)}、"
+                      f"未知板块 {_xhs_stats.get('dropped_unknown_sector', 0)}、停用词 {_xhs_stats.get('dropped_bad_keyword', 0)}）")
                 # 2026-12-05 审查：小红书中途停（多半滑块）时，有抓到的组里没抓到的搜索词要列出来（整组没抓到另记缺来源）。
                 _have = {}
                 for _s, _ps in xhs_data.items():
@@ -252,7 +252,7 @@ def run_pipeline():
                     print(f"  ⚠️ 小红书-{SECTOR_NAMES.get(_s, _s)} {len(_v)} 个搜索词没有帖（没抓到或一周内没帖）：{'、'.join(_v)}")
             else:
                 xhs_data = {}
-                print("  ⚠️ 今日無小紅書 Chrome 抓取檔（data/capture/<日>/xhs.json），小紅書缺來源")
+                print("  ⚠️ 今日无小红书 Chrome 抓取档（data/capture/<日>/xhs.json），小红书缺来源")
             for sector, posts in xhs_data.items():
                 all_posts[sector] = all_posts.get(sector, []) + posts
         except Exception as e:
@@ -282,7 +282,7 @@ def run_pipeline():
                     for sector, posts in guba_data.items():
                         all_posts[sector] = all_posts.get(sector, []) + posts
                 else:
-                    print("  ⚠️ 今日無股吧 Chrome 抓取檔（data/capture/<日>/guba.json），股吧缺來源")
+                    print("  ⚠️ 今日无股吧 Chrome 抓取档（data/capture/<日>/guba.json），股吧缺来源")
             except Exception as e:
                 manifest["collection_errors"]["guba"] = str(e)
                 print(f"  股吧采集跳过: {e}")
@@ -310,11 +310,11 @@ def run_pipeline():
                 manifest["collection_errors"]["tiger"] = str(e)
                 print(f"  老虎社区采集跳过: {e}")
 
-        # 只留設定內的板塊（採集指引／樣本可能仍帶已刪板塊，如 nvda）。
+        # 只留设定内的板块（采集指引／样本可能仍带已删板块，如 nvda）。
         for _sector in list(all_posts):
             if _sector not in SECTOR_KEYS:
                 del all_posts[_sector]
-        all_posts = {k: all_posts[k] for k in SECTOR_KEYS if k in all_posts}  # 設定順序
+        all_posts = {k: all_posts[k] for k in SECTOR_KEYS if k in all_posts}  # 设定顺序
 
         # 分析前先去重并存 raw，供复核／重跑时不用重新抓取。
         for _sector in list(all_posts):
@@ -326,7 +326,7 @@ def run_pipeline():
         print(f"\n  共采集 {total_collected} 条帖子\n")
         if manifest["missing_sources"]:
             for _m in manifest["missing_sources"]:
-                print(f"  ⚠️ 缺失來源：{_m['sector']} 缺 {_m['source']}")
+                print(f"  ⚠️ 缺失来源：{_m['sector']} 缺 {_m['source']}")
         raw_path = None
         try:
             raw_path = save_raw(all_posts, DATA_DIR)
@@ -347,10 +347,10 @@ def run_pipeline():
         if manifest["age_window"]["dropped_total"]:
             print(f"  {POST_MAX_AGE_DAYS} 天窗口外的旧帖去掉 {manifest['age_window']['dropped_total']} 条：{_too_old}")
 
-        # ===== 跨日去重：放在存 raw 之後、分析之前 =====
-        # raw first：raw 記當日全部採集，不因去重而缺；此處只過濾供分析
+        # ===== 跨日去重：放在存 raw 之后、分析之前 =====
+        # raw first：raw 记当日全部采集，不因去重而缺；此处只过滤供分析
         # 的帖文。
-        # 單次運行內 dedupe_posts 保持不變（仍在存 raw 之前）。
+        # 单次运行内 dedupe_posts 保持不变（仍在存 raw 之前）。
         try:
             _seen = load_seen(DATA_DIR)
             _filtered = {}
@@ -369,22 +369,22 @@ def run_pipeline():
                 "seen_titles": len(_seen["seen_titles"]),
             }
             if manifest["dedup_cross_day"]["filtered_total"]:
-                print(f"  跨日去重濾掉 {manifest['dedup_cross_day']['filtered_total']} 條重複真實帖：{_filtered}")
+                print(f"  跨日去重滤掉 {manifest['dedup_cross_day']['filtered_total']} 条重复真实帖：{_filtered}")
         except Exception as e:
             manifest["collection_errors"]["dedup_cross_day"] = str(e)
-            print(f"  跨日去重失敗（繼續分析，不過濾）: {e}")
+            print(f"  跨日去重失败（继续分析，不过滤）: {e}")
 
-        # 缺來源口徑：看板與摘要「問題」的缺來源看去重後的帖，
-        # manifest 亦改為去重後；去重前的結果另存 missing_sources_collected 供核對。
+        # 缺来源口径：看板与摘要「问题」的缺来源看去重后的帖，
+        # manifest 亦改为去重后；去重前的结果另存 missing_sources_collected 供核对。
         manifest["missing_sources_collected"] = manifest["missing_sources"]
         manifest["missing_sources"] = _missing_sources(all_posts)
         for _m in manifest["missing_sources"]:
             if _m not in manifest["missing_sources_collected"]:
-                print(f"  ⚠️ 跨日去重後缺來源：{_m['sector']} 缺 {_m['source']}")
+                print(f"  ⚠️ 跨日去重后缺来源：{_m['sector']} 缺 {_m['source']}")
 
-        # ===== 第2步: 規則分析 =====
+        # ===== 第2步: 规则分析 =====
         stage = "analyze"
-        print("🧠 第2步: 規則多維度分析")
+        print("🧠 第2步: 规则多维度分析")
         analysis_results = analyze_all(all_posts)
 
         for sector, results in analysis_results.items():
@@ -451,7 +451,7 @@ def run_pipeline():
         manifest["keyword_yield"] = _kw_yield
         manifest["overlap"] = post_overlap(all_posts)
         if manifest["overlap"]["posts"]:
-            print(f"  同一帖出現在多個板塊：{manifest['overlap']['posts']} 帖（每個板塊都計入）{manifest['overlap']['pairs']}")
+            print(f"  同一帖出现在多个板块：{manifest['overlap']['posts']} 帖（每个板块都计入）{manifest['overlap']['pairs']}")
 
         # ===== 第4步: 警报（极度看多／极度看空，严格：三项都是最强一级；用户 2026-12-04） =====
         stage = "alerts"
@@ -465,14 +465,14 @@ def run_pipeline():
         elif alerts.ALERTS_ENABLED:
             print("  今日暂无警报")
 
-        # ===== 第5步: 宏觀收市價對照 =====
+        # ===== 第5步: 宏观收市价对照 =====
         stage = "macro"
-        print("\n📈 第5步: 宏觀收市價對照")
+        print("\n📈 第5步: 宏观收市价对照")
         run_macro_step(manifest)
 
         # ===== 第6步: 输出前端数据 =====
         stage = "output"
-        # 先把本次運行定為成功，摘要寫入看板時狀態才正確。
+        # 先把本次运行定为成功，摘要写入看板时状态才正确。
         manifest["status"] = "success"
         manifest["ended_at"] = datetime.now().isoformat()
         manifest["duration_seconds"] = round(time.monotonic() - start_mono, 2)
@@ -513,7 +513,7 @@ def run_pipeline():
             manifest["collection_errors"]["data_cleanup"] = str(e)
 
         _write_manifest(manifest)
-        print(f"  運行紀錄已寫: data/run_manifest.json (run_id={run_id})")
+        print(f"  运行纪录已写: data/run_manifest.json (run_id={run_id})")
         return dashboard
     except Exception as e:
         manifest["status"] = "failed"
@@ -523,9 +523,9 @@ def run_pipeline():
         manifest["duration_seconds"] = round(time.monotonic() - start_mono, 2)
         try:
             _write_manifest(manifest)
-            print(f"  運行失敗，已寫 manifest（步驟：{stage}，{e}）")
+            print(f"  运行失败，已写 manifest（步骤：{stage}，{e}）")
         except Exception as me:
-            print(f"  運行失敗，且 manifest 寫入亦失敗：{me}")
+            print(f"  运行失败，且 manifest 写入亦失败：{me}")
         raise
 
 

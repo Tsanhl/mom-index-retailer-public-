@@ -38,13 +38,13 @@ class ConfigSingleSourceTests(unittest.TestCase):
     def test_expected_sources_from_config(self):
         import pipeline
         self.assertIs(pipeline.EXPECTED_SOURCES, config.EXPECTED_SOURCES)   # 缺来源只在 pipeline 判断
-        # 2026-12-04：小紅書＋股吧
+        # 2026-12-04：小红书＋股吧
         self.assertEqual(config.EXPECTED_SOURCES["ant"], {"XHS", "GUBA"})
         self.assertEqual(config.EXPECTED_SOURCES["nasdaq"], {"XHS", "GUBA"})
 
     def test_guba_sectors_from_config(self):
         from collectors.guba_collector import SECTORS
-        # 2026-12-04：股吧用東財美股吧，順序為小紅書 → 股吧。
+        # 2026-12-04：股吧用东财美股吧，顺序为小红书 → 股吧。
         self.assertEqual(SECTORS, config.GUBA_SECTORS)
         self.assertEqual(config.COLLECTION_ORDER, ["xiaohongshu", "guba", "tiger"])  # 2026-12-04 加老虎社区（第三）
         self.assertEqual(SECTORS["ant"]["boards"], ["usANT"])
@@ -52,7 +52,7 @@ class ConfigSingleSourceTests(unittest.TestCase):
         self.assertNotIn("nvda", SECTORS)
 
     def test_search_keywords_from_config(self):
-        # 2026-12-04：只有小紅書用搜尋詞（股吧按代碼分吧）。
+        # 2026-12-04：只有小红书用搜寻词（股吧按代码分吧）。
         self.assertEqual(list(config.SEARCH_KEYWORDS), ["xiaohongshu"])
         kw = config.SEARCH_KEYWORDS["xiaohongshu"]
         self.assertEqual(list(kw), list(config.SECTORS))
@@ -152,7 +152,7 @@ class DashboardDynamicTests(unittest.TestCase):
     def test_footer_dynamic_not_hardcoded_synthetic(self):
         self.assertIn("data-notice", self.html)
         self.assertIn("data.data_notice", self.html)
-        # 頁尾不再寫死「當前展示為脱敏合成數據」。
+        # 页尾不再写死「当前展示为脱敏合成数据」。
         self.assertNotIn("当前展示为脱敏合成数据", self.html)
 
     def test_sectors_carry_symbols(self):
@@ -176,10 +176,10 @@ class DashboardDynamicTests(unittest.TestCase):
 
 
 class AuditFollowUpTests(unittest.TestCase):
-    """2026-12-02 審計跟進：xhs_posts.json 不再被寫入、.gitignore 覆蓋衍生檔。"""
+    """2026-12-02 审计跟进：xhs_posts.json 不再被写入、.gitignore 覆盖衍生档。"""
 
     def test_removed_collectors_are_gone(self):
-        # 2026-12-04：X／小紅書 API／Playwright 採集器已移入垃圾桶。
+        # 2026-12-04：X／小红书 API／Playwright 采集器已移入垃圾桶。
         for name in ("x_collector.py", "x_playwright.py", "xhs_collector.py",
                      "xhs_playwright.py", "anti_detection.py"):
             self.assertFalse((ROOT / "collectors" / name).exists(), name)
@@ -194,7 +194,7 @@ class AuditFollowUpTests(unittest.TestCase):
 
     def test_workflow_has_no_stale_x_tomorrow(self):
         text = (ROOT / "method" / "WORKFLOW.md").read_text(encoding="utf-8")
-        self.assertNotIn("明日再做，現已暫停", text)
+        self.assertNotIn("明日再做，现已暂停", text)
         self.assertNotIn("backup-ant-group/", text)
         self.assertNotIn("X（明日）", text)
 

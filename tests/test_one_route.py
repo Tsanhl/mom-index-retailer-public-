@@ -54,7 +54,7 @@ class OneRouteTests(unittest.TestCase):
 
 class CaptureCollectorTests(unittest.TestCase):
     def test_load_capture_xhs(self):
-        # 2026-12-04：X 已移除，capture 只剩小紅書（xhs）。
+        # 2026-12-04：X 已移除，capture 只剩小红书（xhs）。
         from collectors import capture_collector as cc
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "capture", "2026-12-03"))
@@ -70,7 +70,7 @@ class CaptureCollectorTests(unittest.TestCase):
             self.assertFalse(cc.has_capture("x", "2026-12-03", d))
             st = {}
             out = cc.load_capture("xhs", "2026-12-03", d, stats=st)
-        # bogus 丟棄、無標題丟棄，數目記入 stats（舊 nvda→us_semis 映射已於 2026-12-04 刪）。
+        # bogus 丢弃、无标题丢弃，数目记入 stats（旧 nvda→us_semis 映射已于 2026-12-04 删）。
         self.assertEqual(sorted(out), ["ant", "nasdaq"])
         self.assertEqual(len(out["ant"]), 1)
         self.assertEqual(out["ant"][0]["found_keywords"], ["Anthropic股票", "ANT股票"])

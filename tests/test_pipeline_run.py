@@ -20,11 +20,11 @@ from config import SEARCH_KEYWORDS, TIGER_SECTORS, XHS_BAD_KEYWORDS  # noqa: E40
 
 class TestNoSampleHistory(unittest.TestCase):
     def test_generate_sample_history_removed(self):
-        """模擬歷史生成函數已刪除，不可再混入真實歷史。"""
+        """模拟历史生成函数已删除，不可再混入真实历史。"""
         self.assertFalse(hasattr(pipeline, "generate_sample_history"))
         with open(pipeline.__file__, encoding="utf-8") as f:
             src = f.read()
-        # 函數定義與調用已刪除；檔案開首註釋提及舊函數名作說明，不計在內。
+        # 函数定义与调用已删除；档案开首注释提及旧函数名作说明，不计在内。
         self.assertNotIn("def generate_sample_history", src)
         self.assertNotIn("generate_sample_history(", src)
         self.assertNotIn("生成30天模拟数据", src)
@@ -42,7 +42,7 @@ class TestRunManifest(unittest.TestCase):
         self.assertEqual(counts["by_source"], {"GUBA": 2, "XHS": 1})
 
     def test_missing_sources_detected(self):
-        posts = {"nasdaq": [{"source_mark": "GUBA"}]}  # 2026-12-04：來源為 XHS＋GUBA
+        posts = {"nasdaq": [{"source_mark": "GUBA"}]}  # 2026-12-04：来源为 XHS＋GUBA
         missing = pipeline._missing_sources(posts)
         self.assertIn({"sector": "nasdaq", "source": "XHS"}, missing)
         self.assertIn({"sector": "ant", "source": "XHS"}, missing)
@@ -99,7 +99,7 @@ class TestSingleSource(unittest.TestCase):
     def test_pipeline_does_not_sync_to_frontend(self):
         with open(pipeline.__file__, encoding="utf-8") as f:
             src = f.read()
-        # 複製迴圈已刪除（註釋提及 frontend/data/ 說明不再同步，不計在內）。
+        # 复制回圈已删除（注释提及 frontend/data/ 说明不再同步，不计在内）。
         self.assertNotIn("shutil.copy2", src)
         self.assertNotIn('for fname in ["dashboard_data.json"', src)
 
@@ -122,13 +122,13 @@ def _post(pid, platform, sector, title):
     return normalize_post({"id": pid, "title": title}, platform, sector)
 
 class MissingSourceAfterDedupTests(unittest.TestCase):
-    """股吧列表頁全為前兩日已見帖時，manifest 與看板同樣報缺 GUBA。"""
+    """股吧列表页全为前两日已见帖时，manifest 与看板同样报缺 GUBA。"""
 
     def test_manifest_uses_post_dedup_sources(self):
         import pipeline
         from collectors.common import save_seen, load_seen, dedupe_posts_cross_day
         from datetime import date, timedelta
-        # 2026-12-04：股吧帖全為前一日已見帖 → 去重後報缺 GUBA。
+        # 2026-12-04：股吧帖全为前一日已见帖 → 去重后报缺 GUBA。
         guba = [_post(f"g{i}", "guba", "nasdaq", f"美股吧帖 {i}") for i in range(3)]
         xhs = [_post(f"x{i}", "xiaohongshu", "nasdaq", f"美股还能买吗{i}") for i in range(2)]
         with tempfile.TemporaryDirectory() as d:

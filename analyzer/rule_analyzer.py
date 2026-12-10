@@ -22,14 +22,14 @@ try:
         _KEYWORDS = json.load(_f)
 except FileNotFoundError:
     raise FileNotFoundError(
-        f"關鍵詞檔案缺失：{_KEYWORDS_PATH}。"
-        "analyzer/keywords.json 須與 rule_analyzer.py 同目錄存放。"
+        f"关键词档案缺失：{_KEYWORDS_PATH}。"
+        "analyzer/keywords.json 须与 rule_analyzer.py 同目录存放。"
     ) from None
 
-# 單字中文關鍵詞的排除複合詞：「冲」不計 冲突／对冲／冲高 等，「追」不計 追问／追踪 等，
-# 「割」不計 收割／交割 等，「亏」不計 幸亏／多亏 等。
+# 单字中文关键词的排除复合词：「冲」不计 冲突／对冲／冲高 等，「追」不计 追问／追踪 等，
+# 「割」不计 收割／交割 等，「亏」不计 幸亏／多亏 等。
 SINGLE_CHAR_EXCLUSIONS = _KEYWORDS.get("SINGLE_CHAR_EXCLUSIONS", {})
-# 2026-12-03 情緒分與進場意欲（見 keywords.json 的 _EMOTION_NOTE）。
+# 2026-12-03 情绪分与进场意欲（见 keywords.json 的 _EMOTION_NOTE）。
 EMOTION_GREED = _KEYWORDS.get("EMOTION_GREED", [])
 EMOTION_FEAR = _KEYWORDS.get("EMOTION_FEAR", [])
 ENTRY_KEYWORDS = _KEYWORDS.get("ENTRY_KEYWORDS", [])
@@ -39,15 +39,15 @@ EMOTION_SKIP_PATTERNS = [_re.compile(x) for x in _KEYWORDS.get("EMOTION_SKIP_PAT
 
 
 # ============================================================
-# 關鍵詞匹配（所有關鍵詞組與情緒詞一致）
+# 关键词匹配（所有关键词组与情绪词一致）
 # ============================================================
-# 為什麼：英文短詞直接子串匹配會誤中（"PE" 中 OpenAI／people，"all in" 中 small investors）。
-# - 含英文字母的純 ASCII 詞：不分大小寫；前面不可緊貼英文字母；
-#   詞內空格可配空格或連字號（all-in）；結尾：縮寫（全大寫，如 PE、ETF）
-#   後面不可緊貼英文字母（容許複數 s）；末詞 <= 3 字母（in、i、buy、lfg）
-#   後面不可緊貼英文字母；其餘容許詞尾變化（newbies、regretting、panicked）。
-#   中文字與數字不算英文字母，故「看PE估值」「通信ETF」照常命中。
-# - 其他詞（中文）：子串匹配；單字詞先剔除排除複合詞再匹配。
+# 为什么：英文短词直接子串匹配会误中（"PE" 中 OpenAI／people，"all in" 中 small investors）。
+# - 含英文字母的纯 ASCII 词：不分大小写；前面不可紧贴英文字母；
+#   词内空格可配空格或连字号（all-in）；结尾：缩写（全大写，如 PE、ETF）
+#   后面不可紧贴英文字母（容许复数 s）；末词 <= 3 字母（in、i、buy、lfg）
+#   后面不可紧贴英文字母；其余容许词尾变化（newbies、regretting、panicked）。
+#   中文字与数字不算英文字母，故「看PE估值」「通信ETF」照常命中。
+# - 其他词（中文）：子串匹配；单字词先剔除排除复合词再匹配。
 import re as _re
 
 from analyzer.flow import _finditer, _negated, age_hours, classify_flow, classify_stance  # noqa: E402
@@ -77,13 +77,13 @@ def _kw_pattern(kw: str):
 
 
 def _kw_in(kw: str, text: str) -> bool:
-    """關鍵詞是否命中文本（規則見上）。"""
+    """关键词是否命中文本（规则见上）。"""
     if not kw or not text:
         return False
     pattern = _kw_pattern(kw)
     if pattern is not None:
         return pattern.search(text) is not None
-    # 排除複合詞：單字詞（冲／追／割／亏）與 2026-12-04 起的多字詞（「完了」不含「开完了」）。
+    # 排除复合词：单字词（冲／追／割／亏）与 2026-12-04 起的多字词（「完了」不含「开完了」）。
     if kw in SINGLE_CHAR_EXCLUSIONS:
         for compound in SINGLE_CHAR_EXCLUSIONS[kw]:
             text = text.replace(compound, " ")

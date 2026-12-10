@@ -127,7 +127,7 @@ class ReviewTests(unittest.TestCase):
 
 class SearchWordTests(unittest.TestCase):
     def test_no_bare_claude_and_no_x(self):
-        # 2026-12-04：X 已移除；小紅書 ant 搜尋詞只搜股票相關，不搜「Claude」單詞。
+        # 2026-12-04：X 已移除；小红书 ant 搜寻词只搜股票相关，不搜「Claude」单词。
         self.assertNotIn("x", config.SEARCH_KEYWORDS)
         self.assertNotIn("Claude", config.SEARCH_KEYWORDS["xiaohongshu"]["ant"])
 

@@ -64,7 +64,7 @@ def _xhs_post(r: Dict) -> Optional[Dict]:
         "url": f"https://www.xiaohongshu.com/explore/{r['id']}",
         "author": r.get("author", "") or "",
         "likes": parse_count(r.get("likes")),
-        # XHS 卡片只顯示相對時間（如「3天前」「12-01」），原樣保存，不換算。
+        # XHS 卡片只显示相对时间（如「3天前」「12-01」），原样保存，不换算。
         "published_at": r.get("published_at", "") or r.get("time", ""),
         "tags": [r.get("keyword", "")],
         "collect_method": "chrome_capture",
@@ -75,14 +75,14 @@ def load_capture(source: str, day: Optional[str] = None, data_dir: str = DATA_DI
                  stats: Optional[Dict] = None) -> Dict[str, List[Dict]]:
     """Today's captured rows for one source, grouped by sector, deduped within the day.
 
-    不靜默丟棄：不在現行板塊的列、無正文／無 id 的列丟棄，數目一律記入 stats
-    （傳入 dict 會原地填入）：rows_total／dropped_unknown_sector／dropped_empty／deduped
-    （日內去重數，`dedupe_posts` 按 (platform, id)／(platform, title) 計）
+    不静默丢弃：不在现行板块的列、无正文／无 id 的列丢弃，数目一律记入 stats
+    （传入 dict 会原地填入）：rows_total／dropped_unknown_sector／dropped_empty／deduped
+    （日内去重数，`dedupe_posts` 按 (platform, id)／(platform, title) 计）
     ／dropped_bad_keyword（config.XHS_BAD_KEYWORDS 停用词的列）／rows_by_sector（各组抓回列数）／sectors。
     """
     with open(capture_path(source, day, data_dir), encoding="utf-8") as f:
         doc = json.load(f)
-    make = _xhs_post  # 2026-12-04：X 已移除，只剩小紅書
+    make = _xhs_post  # 2026-12-04：X 已移除，只剩小红书
     out: Dict[str, List[Dict]] = {}
     n_total = 0
     n_unknown = 0

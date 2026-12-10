@@ -1,23 +1,23 @@
 """
-Retail Investor Motive（散户动向）— 集中設定檔
+Retail Investor Motive（散户动向）— 集中设定档
 
-為什麼用 config.py 而不用 config.yaml：
-- 無額外依賴：requirements 只有 requests，PyYAML 未安裝，
-  加 YAML 會為一個靜態看板加一個解析器與一種格式。
-- 前端是靜態 HTML，讀不到 YAML；設定到達前端的唯一可靠路徑是
-  pipeline 生成的 dashboard_data.json（見 analyzer/report.py 的
-  "sectors" 欄位），由 Python 序列化，YAML 並無優勢。
-- 環境變數覆蓋已是 Python 邏輯（門檻、頁數、開關），放進 config.py
-  可一次讀取、一次覆蓋，各模組只讀 config，不再各自讀環境變數。
+为什么用 config.py 而不用 config.yaml：
+- 无额外依赖：requirements 只有 requests，PyYAML 未安装，
+  加 YAML 会为一个静态看板加一个解析器与一种格式。
+- 前端是静态 HTML，读不到 YAML；设定到达前端的唯一可靠路径是
+  pipeline 生成的 dashboard_data.json（见 analyzer/report.py 的
+  "sectors" 栏位），由 Python 序列化，YAML 并无优势。
+- 环境变数覆盖已是 Python 逻辑（门槛、页数、开关），放进 config.py
+  可一次读取、一次覆盖，各模组只读 config，不再各自读环境变数。
 
-使用規則：
-- 板塊、名稱、顏色、預期來源、股吧代碼、搜尋關鍵詞、時間窗口、
-  採集上限，全部只寫在這裡。
-- 新增一個板塊：只改 SECTORS 一處（加一項，填名稱、顏色、預期來源、
-  股吧美股吧代碼、小紅書搜尋詞）。程式內的 SECTOR_NAMES、
-  EXPECTED_SOURCES、SECTORS、SEARCH_KEYWORDS 均為此檔的別名／衍生，
-  不可再各自寫死一份。
-- 分析詞表刻意不放進來：情緒詞在 analyzer/keywords.json，態度／看法詞在
+使用规则：
+- 板块、名称、颜色、预期来源、股吧代码、搜寻关键词、时间窗口、
+  采集上限，全部只写在这里。
+- 新增一个板块：只改 SECTORS 一处（加一项，填名称、颜色、预期来源、
+  股吧美股吧代码、小红书搜寻词）。程式内的 SECTOR_NAMES、
+  EXPECTED_SOURCES、SECTORS、SEARCH_KEYWORDS 均为此档的别名／衍生，
+  不可再各自写死一份。
+- 分析词表刻意不放进来：情绪词在 analyzer/keywords.json，态度／看法词在
   analyzer/flow_keywords.json。
 """
 
@@ -80,18 +80,18 @@ SECTORS: Dict[str, Dict] = {
     },
 }
 
-# 板塊代碼順序（新增板塊只改 SECTORS，此處自動跟隨）。
+# 板块代码顺序（新增板块只改 SECTORS，此处自动跟随）。
 SECTOR_KEYS: List[str] = list(SECTORS.keys())
 
-# 舊別名：各模組曾各自寫死的 SECTOR_NAMES，現為衍生值，不可再寫死。
+# 旧别名：各模组曾各自写死的 SECTOR_NAMES，现为衍生值，不可再写死。
 SECTOR_NAMES: Dict[str, str] = {k: v["name"] for k, v in SECTORS.items()}
 
-# 各板塊預期的來源（alerts.EXPECTED_SOURCES 的唯一來源）。
+# 各板块预期的来源（alerts.EXPECTED_SOURCES 的唯一来源）。
 EXPECTED_SOURCES: Dict[str, set] = {
     k: set(v["expected_sources"]) for k, v in SECTORS.items()
 }
 
-# 股吧板塊表（collectors/guba_collector.py 的 SECTORS 的唯一來源）。
+# 股吧板块表（collectors/guba_collector.py 的 SECTORS 的唯一来源）。
 GUBA_SECTORS: Dict[str, Dict] = {
     k: {"name": v["name"], "boards": list(v["guba_boards"]), "pages": v.get("guba_pages")}
     for k, v in SECTORS.items()
@@ -109,14 +109,14 @@ TIGER_SECTORS: Dict[str, Dict] = {
 CRYPTO_SECTORS = {k for k, v in SECTORS.items() if v.get("asset") == "crypto"}
 
 # ------------------------------------------------------------------
-# 小紅書搜尋詞（只有小紅書用關鍵詞；股吧按代碼分吧，不用關鍵詞）。
-# 2026-12-04 改版（用戶批准）：目標是找「散戶個人買賣帖」，判斷冲进還是逃出。
-#   - 核心詞：代碼／名稱與「还能买吗」類問句，保留覆蓋面。
-#   - 動作詞（新增）：加仓、清仓、割肉、亏了、抄底、买了——直接搜到「已經做了」的人。
-#   - 槓桿產品（新增）：TQQQ、SOXL——用槓桿的人是最急的冲进。
-#   - 移除：「半导体ETF」（多為 A 股 ETF 帖）、「Anthropic上市」（多為新聞）、「SPY」（多為 ETF 介紹）。
-# 每次運行 pipeline 按關鍵詞計「命中率」（manifest["keyword_yield"]，看板顯示）：
-# 連續低命中的詞，向用戶建議替換，批准後才改這裡。
+# 小红书搜寻词（只有小红书用关键词；股吧按代码分吧，不用关键词）。
+# 2026-12-04 改版（用户批准）：目标是找「散户个人买卖帖」，判断冲进还是逃出。
+#   - 核心词：代码／名称与「还能买吗」类问句，保留覆盖面。
+#   - 动作词（新增）：加仓、清仓、割肉、亏了、抄底、买了——直接搜到「已经做了」的人。
+#   - 杠杆产品（新增）：TQQQ、SOXL——用杠杆的人是最急的冲进。
+#   - 移除：「半导体ETF」（多为 A 股 ETF 帖）、「Anthropic上市」（多为新闻）、「SPY」（多为 ETF 介绍）。
+# 每次运行 pipeline 按关键词计「命中率」（manifest["keyword_yield"]，看板显示）：
+# 连续低命中的词，向用户建议替换，批准后才改这里。
 # ------------------------------------------------------------------
 SEARCH_KEYWORDS: Dict[str, Dict[str, List[str]]] = {
     # 2026-12-04 第二次（用户：keywords issues all fix it）：早上命中率 0% 的泛词
@@ -152,30 +152,30 @@ SEARCH_KEYWORDS: Dict[str, Dict[str, List[str]]] = {
 XHS_BAD_KEYWORDS = {"ANT清仓": "回来多是购物清仓帖，不是股票帖"}
 
 # ------------------------------------------------------------------
-# 採集上限
+# 采集上限
 # ------------------------------------------------------------------
-GUBA_PAGES = _int_env("GUBA_PAGES", 2)          # 每個美股吧抓幾頁（tools/guba_extract.js 的 PLAN 用；組可另設 guba_pages）
+GUBA_PAGES = _int_env("GUBA_PAGES", 2)          # 每个美股吧抓几页（tools/guba_extract.js 的 PLAN 用；组可另设 guba_pages）
 # 时间窗口：三个来源共用一个值（2026-12-04 用户确认 7 天；说明见下方「时间窗口」段）。
 POST_MAX_AGE_DAYS = _int_env("POST_MAX_AGE_DAYS", 7)
 # 老虎社区（2026-12-04 用户：免费、不用登录就加，排在小红书、股吧之后）。各组代码＝SECTORS 的 symbols（去掉 ^NDX）。
 TIGER_MAX_PAGES = _int_env("TIGER_MAX_PAGES", 10)   # 每个代码最多翻几页（每页约 8–20 帖）
 
-# 執行順序（2026-12-04 用戶）：小紅書第一、股吧第二。X 已移除。
+# 执行顺序（2026-12-04 用户）：小红书第一、股吧第二。X 已移除。
 COLLECTION_ORDER = ["xiaohongshu", "guba", "tiger"]  # 2026-12-04：老虎社区第三（免登录）；富途要登录、长桥 403，不用
 
-# 平台代碼 → 分來源標記（唯一來源；collectors/common.py 與
-# pipeline.py 曾各寫一份，現只留此處）。
+# 平台代码 → 分来源标记（唯一来源；collectors/common.py 与
+# pipeline.py 曾各写一份，现只留此处）。
 PLATFORM_MARKS = {"xiaohongshu": "XHS", "guba": "GUBA", "tiger": "TIGER"}
 
 
 # ------------------------------------------------------------------
-# 跨日去重有效期（2026-12-02 定 3 日；2026-12-04 用戶改 8 日——比 7 天抓取窗口長，
-# 同一帖不會在窗口內被重算）。
-# 語義（collectors/common.py）：帖文首次見到日期為 D，D+1…D+7 日
-# 仍被濾掉，自 D+8 日起可重新計入（首次見到日期更新為當日）。
-# 即 first_seen 與當日相差 >= 8 日者視為過期。寫入 seen 檔時已
-# 過期的條目會被清理，避免 seen 檔無限增長。值只寫於此一處，
-# common.py 讀此常數，不得寫死；鍵定義與狀態機語義仍屬程式邏輯。
+# 跨日去重有效期（2026-12-02 定 3 日；2026-12-04 用户改 8 日——比 7 天抓取窗口长，
+# 同一帖不会在窗口内被重算）。
+# 语义（collectors/common.py）：帖文首次见到日期为 D，D+1…D+7 日
+# 仍被滤掉，自 D+8 日起可重新计入（首次见到日期更新为当日）。
+# 即 first_seen 与当日相差 >= 8 日者视为过期。写入 seen 档时已
+# 过期的条目会被清理，避免 seen 档无限增长。值只写于此一处，
+# common.py 读此常数，不得写死；键定义与状态机语义仍属程式逻辑。
 # 2026-12-05 审查：.env 把 POST_MAX_AGE_DAYS 调到 8 天以上时，有效期跟着变成「窗口＋1」，不会在窗口内重算。
 # ------------------------------------------------------------------
 DEDUP_TTL_DAYS = max(8, POST_MAX_AGE_DAYS + 1)
@@ -193,10 +193,10 @@ DEDUP_TTL_DAYS = max(8, POST_MAX_AGE_DAYS + 1)
 DATA_KEEP_DAYS = _int_env("DATA_KEEP_DAYS", 7)
 
 # ------------------------------------------------------------------
-# 宏觀收市價對照：每組一個對照標的（Yahoo 寫法），看板「宏觀收市價對照」與私有回測都用這裡。
-# 來源：Yahoo Finance 公開 chart 接口（無須金鑰，附 User-Agent；query1 失敗時改試 query2）。
-#   Yahoo 偶有短暫 429：collector 逐標的容錯，單一標的失敗不影響其他；全部失敗時 pipeline 只記缺失。
-# note：看板與 dashboard_data.json 顯示的註明字串（有就必須如實寫明）。
+# 宏观收市价对照：每组一个对照标的（Yahoo 写法），看板「宏观收市价对照」与私有回测都用这里。
+# 来源：Yahoo Finance 公开 chart 接口（无须金钥，附 User-Agent；query1 失败时改试 query2）。
+#   Yahoo 偶有短暂 429：collector 逐标的容错，单一标的失败不影响其他；全部失败时 pipeline 只记缺失。
+# note：看板与 dashboard_data.json 显示的注明字串（有就必须如实写明）。
 # ------------------------------------------------------------------
 MACRO_TICKERS: Dict[str, Dict] = {
     "nasdaq": {
@@ -222,22 +222,22 @@ MACRO_TICKERS: Dict[str, Dict] = {
     },
 }
 
-# 市場壓力對照：VIX（不屬任何板塊，dashboard 的 macro.vix 單獨帶出）。
+# 市场压力对照：VIX（不属任何板块，dashboard 的 macro.vix 单独带出）。
 MACRO_VIX: Dict[str, str] = {"symbol": "^VIX", "name": "VIX 恐慌指数"}
 
-# ANT 註明：get_dashboard_data() 以 "ant_macro_note" 帶出，看板宏觀區顯示。
+# ANT 注明：get_dashboard_data() 以 "ant_macro_note" 带出，看板宏观区显示。
 ANT_MACRO_NOTE = "Anthropic 于 2026-11-19 在 Nasdaq 上市（ANT），对照其本身收市价"
 
-# 宏觀取價：每標的請求逾時（秒）、標的之間停頓（秒，避免 Yahoo
-# 突發 429）、chart 查詢窗口（取最近 5 個交易日，只用最後兩日
-# 計漲跌幅）。
+# 宏观取价：每标的请求逾时（秒）、标的之间停顿（秒，避免 Yahoo
+# 突发 429）、chart 查询窗口（取最近 5 个交易日，只用最后两日
+# 计涨跌幅）。
 MACRO_TIMEOUT = 10
 MACRO_FETCH_DELAY = 0.5
 MACRO_RANGE = "5d"
 
 
 def sectors_for_dashboard() -> List[Dict]:
-    """供 dashboard_data.json 的 "sectors" 欄位：看板由此讀板塊清單（名稱、顏色、預期來源）。"""
+    """供 dashboard_data.json 的 "sectors" 栏位：看板由此读板块清单（名称、颜色、预期来源）。"""
     return [
         {
             "key": key,

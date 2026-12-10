@@ -43,7 +43,7 @@ class KeywordsFileTests(unittest.TestCase):
         self.assertEqual(analyze_post({"id": "c", "title": "纳指加仓了", "platform": "guba"}, "nasdaq").level, "")
 
     def test_missing_file_raises_clear_error(self):
-        # 把 rule_analyzer.py 複本放進無 keywords.json 的臨時目錄：須明確拋 FileNotFoundError，不得靜默用空詞表。
+        # 把 rule_analyzer.py 复本放进无 keywords.json 的临时目录：须明确抛 FileNotFoundError，不得静默用空词表。
         tmp = tempfile.mkdtemp()
         try:
             shutil.copy(ROOT / "analyzer" / "rule_analyzer.py", tmp)
@@ -62,7 +62,7 @@ class KeywordsFileTests(unittest.TestCase):
 
 
 class EnglishKeywordMatchTests(unittest.TestCase):
-    """待決 2：英文詞按詞界、不分大小寫；縮寫不再命中單詞內部。"""
+    """待决 2：英文词按词界、不分大小写；缩写不再命中单词内部。"""
 
     def test_acronym_not_inside_words(self):
         for text in ("OpenAI is huge", "people hope", "open the app", "heroes"):
@@ -88,13 +88,13 @@ class EnglishKeywordMatchTests(unittest.TestCase):
         self.assertTrue(_kw_in("panic", "I panicked"))
 
     def test_emotion_words_case_insensitive(self):
-        # 2026-12-04：小白分、买卖意图、旧情绪分随宝妈指数删掉；英文情绪词仍不分大小寫。
+        # 2026-12-04：小白分、买卖意图、旧情绪分随宝妈指数删掉；英文情绪词仍不分大小写。
         r = analyze_post({"title": "All in on NVDA, LFG", "content": "", "platform": "tiger"}, "us_semis")
         self.assertGreater(r.emotion, 0)
 
 
 class ChineseSingleCharTests(unittest.TestCase):
-    """待決 3：單字詞剔除排除複合詞；「止损」不再是恐慌詞。"""
+    """待决 3：单字词剔除排除复合词；「止损」不再是恐慌词。"""
 
     def test_excluded_compounds_do_not_match(self):
         self.assertFalse(_kw_in("冲", "中美贸易冲突，对冲一下"))
@@ -114,7 +114,7 @@ class ChineseSingleCharTests(unittest.TestCase):
 
 
 class EmotionAndVoicesTests(unittest.TestCase):
-    """2026-12-03 用戶目標：人的情緒與進場意欲（原聲展示）。"""
+    """2026-12-03 用户目标：人的情绪与进场意欲（原声展示）。"""
 
     def test_screenshot_examples(self):
         from analyzer.rule_analyzer import analyze_post

@@ -1,5 +1,5 @@
 """Collector tests — all network calls are mocked, no real scraping.
-2026-12-04：X／小紅書 API／Playwright 採集器已移除；股吧改讀美股吧頁內 article_list JSON。
+2026-12-04：X／小红书 API／Playwright 采集器已移除；股吧改读美股吧页内 article_list JSON。
 Run: python3 -m unittest discover -s tests -v
 """
 import json

@@ -17,8 +17,8 @@ from analyzer import report  # noqa: E402
 
 
 def _yahoo_payload(closes, symbol="NVDA", currency="USD"):
-    """造一個 Yahoo chart JSON：5 個交易日，closes 為收市價清單
-    （可含 None，模擬停牌日）。時間戳取 2026-12-01 起的 UTC 日。"""
+    """造一个 Yahoo chart JSON：5 个交易日，closes 为收市价清单
+    （可含 None，模拟停牌日）。时间戳取 2026-12-01 起的 UTC 日。"""
     base = 1796083200  # 2026-12-01 00:00 UTC
     return {
         "chart": {
@@ -42,7 +42,7 @@ class ParseYahooTests(unittest.TestCase):
         self.assertEqual(parsed["currency"], "USD")
 
     def test_parse_skips_none_close(self):
-        # 中間一日收市為空（停牌）：仍取最後兩個有效收市價。
+        # 中间一日收市为空（停牌）：仍取最后两个有效收市价。
         parsed = macro.parse_yahoo_chart(
             _yahoo_payload([150.0, 151.0, None, 153.0, 156.67]))
         self.assertEqual(parsed["close"], 156.67)
@@ -94,7 +94,7 @@ class FetchSymbolTests(unittest.TestCase):
 
     def test_both_hosts_fail_raises(self):
         with mock.patch("collectors.macro_collector.requests.get",
-                         side_effect=Exception("連線失敗")):
+                         side_effect=Exception("连线失败")):
             with self.assertRaises(ValueError):
                 macro.fetch_symbol_close("NVDA")
 
@@ -148,7 +148,7 @@ class FetchDailyClosesTests(unittest.TestCase):
 
     def test_all_fail_returns_empty_with_errors(self):
         with mock.patch("collectors.macro_collector.fetch_symbol_close",
-                         side_effect=ValueError("全斷")), \
+                         side_effect=ValueError("全断")), \
              mock.patch("time.sleep"):
             data = macro.fetch_daily_closes()
         self.assertEqual(data["symbols"], {})
@@ -163,10 +163,10 @@ class MacroArchiveTests(unittest.TestCase):
             "date": "2026-12-01",
             "fetched_at": "2026-12-01T12:00:00+00:00",
             "source": "yahoo",
-            "symbols": {"nvda": {"symbol": "NVDA", "name": "英偉達 NVDA",
+            "symbols": {"nvda": {"symbol": "NVDA", "name": "英伟达 NVDA",
                                   "close": 156.67, "prev_close": 153.0,
                                   "change_pct": 2.4, "currency": "USD"}},
-            "vix": {"symbol": "^VIX", "name": "VIX 恐慌指數", "close": 19.16,
+            "vix": {"symbol": "^VIX", "name": "VIX 恐慌指数", "close": 19.16,
                     "prev_close": 19.5, "change_pct": -1.74, "currency": "USD"},
             "errors": {},
             "ant_note": config.ANT_MACRO_NOTE,
@@ -220,7 +220,7 @@ class UpdateMacroTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp, \
              mock.patch("collectors.macro_collector.fetch_daily_closes",
                         return_value={"date": None, "symbols": {}, "vix": None,
-                                      "errors": {"NVDA": "全斷"}}):
+                                      "errors": {"NVDA": "全断"}}):
             data, status, reason = macro.update_macro(tmp)
             self.assertIsNone(data)
             self.assertEqual(status, "missing")
@@ -260,7 +260,7 @@ class PipelineMacroStepTests(unittest.TestCase):
         manifest = {}
         with tempfile.TemporaryDirectory() as tmp, \
              mock.patch("pipeline.update_macro",
-                        side_effect=RuntimeError("離線")):
+                        side_effect=RuntimeError("离线")):
             status, reason = pipeline.run_macro_step(manifest, tmp)
         self.assertEqual(status, "missing")
         self.assertEqual(manifest["macro_status"], "missing")
@@ -302,7 +302,7 @@ def _payload(closes, base, period=None):
     }], "error": None}}
 
 class MacroOpenSessionTests(unittest.TestCase):
-    BASE = 1796083200 + 5 * 3600  # 2026-12-01 05:00 UTC，與 GC=F 日線時間戳同形
+    BASE = 1796083200 + 5 * 3600  # 2026-12-01 05:00 UTC，与 GC=F 日线时间戳同形
 
     def test_open_session_bar_dropped(self):
         last_ts = self.BASE + 2 * 86400

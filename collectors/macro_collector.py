@@ -1,25 +1,25 @@
 """
-宏觀收市價對照（三組各一個對照標的＋VIX）
+宏观收市价对照（三组各一个对照标的＋VIX）
 
-來源：Yahoo Finance 公開 chart 接口，無須金鑰。
+来源：Yahoo Finance 公开 chart 接口，无须金钥。
   https://query1.finance.yahoo.com/v8/finance/chart/<symbol>?range=5d&interval=1d
-  附 User-Agent；query1 失敗（連線錯誤／429／非 200）時改試 query2
-  同一路徑。對照標的唯一來源為 config.MACRO_TICKERS。
+  附 User-Agent；query1 失败（连线错误／429／非 200）时改试 query2
+  同一路径。对照标的唯一来源为 config.MACRO_TICKERS。
 
-行為：
-- 只取最近一個已收市交易日的收市價，連同前一日收市計漲跌幅；
-  交易時段內 Yahoo 日線末條為未收市即時價，一律剔除（2026-12-02 修正）。
-- 每標的請求逾時 10 秒（config.MACRO_TIMEOUT）；任何單一標的
-  失敗不影響其他標的，失敗者記入結果的 "errors"，其餘照常出數。
-- 全部標的失敗時不拋錯：update_macro() 回傳 (None, "missing", 原因)，
-  pipeline 只記缺失（manifest macro_status="missing"），絕不令
-  pipeline 失敗。
-- 原始數據先存檔（raw first）：每日結果寫 data/macro/<YYYY-MM-DD>.json，
-  同一日重跑更新同一檔、不新增多檔。
-- 對照標的（三組，見 config.MACRO_TICKERS）：nasdaq → 納斯達克 100 指數
-  （^NDX）；us_semis → 美股半導體 ETF（SOXX）；ant → Anthropic 本身
-  收市價（ANT，Anthropic 已於 2026-11-19 在 Nasdaq 上市；此前以 ^NDX
-  替代對照）。另加 VIX（^VIX）作市場壓力對照。利率暫不做。
+行为：
+- 只取最近一个已收市交易日的收市价，连同前一日收市计涨跌幅；
+  交易时段内 Yahoo 日线末条为未收市即时价，一律剔除（2026-12-02 修正）。
+- 每标的请求逾时 10 秒（config.MACRO_TIMEOUT）；任何单一标的
+  失败不影响其他标的，失败者记入结果的 "errors"，其余照常出数。
+- 全部标的失败时不抛错：update_macro() 回传 (None, "missing", 原因)，
+  pipeline 只记缺失（manifest macro_status="missing"），绝不令
+  pipeline 失败。
+- 原始数据先存档（raw first）：每日结果写 data/macro/<YYYY-MM-DD>.json，
+  同一日重跑更新同一档、不新增多档。
+- 对照标的（三组，见 config.MACRO_TICKERS）：nasdaq → 纳斯达克 100 指数
+  （^NDX）；us_semis → 美股半导体 ETF（SOXX）；ant → Anthropic 本身
+  收市价（ANT，Anthropic 已于 2026-11-19 在 Nasdaq 上市；此前以 ^NDX
+  替代对照）。另加 VIX（^VIX）作市场压力对照。利率暂不做。
 """
 import json
 import os
@@ -42,22 +42,22 @@ from config import (
 )
 
 YAHOO_HOSTS = ["query1.finance.yahoo.com", "query2.finance.yahoo.com"]
-# 2026-12-02 修正：Yahoo 對舊 UA「Mozilla/5.0 (X11; Linux x86_64) …
-# Chrome/120 Safari/537.36」一律回 HTTP 429（Mac 實測：curl 與 requests
-# 皆 429），對簡單的 "Mozilla/5.0" 回 200；舊 UA 令第 6 步在 Mac 每次
-# 全部標的缺失。VM 早前驗證 200 屬當時情況，Mac 以本次實測為準。
+# 2026-12-02 修正：Yahoo 对旧 UA「Mozilla/5.0 (X11; Linux x86_64) …
+# Chrome/120 Safari/537.36」一律回 HTTP 429（Mac 实测：curl 与 requests
+# 皆 429），对简单的 "Mozilla/5.0" 回 200；旧 UA 令第 6 步在 Mac 每次
+# 全部标的缺失。VM 早前验证 200 属当时情况，Mac 以本次实测为准。
 USER_AGENT = "Mozilla/5.0"
 SOURCE = "yahoo"
 
 
 def _session_open_bar(meta: Dict, last_ts: int, now_ts: float) -> bool:
-    """最後一條日線是否屬尚未收市的當前交易時段（2026-12-02 修正）。
+    """最后一条日线是否属尚未收市的当前交易时段（2026-12-02 修正）。
 
-    Yahoo 日線在交易時段內會帶當日未完成的一條，其 close 為即時價，
-    不是收市價（實測 2026-12-02 14:11 UTC：GC=F 最後一條為 12-02，
-    時段至 12-03 04:59 UTC 才結束）。meta.currentTradingPeriod.regular
-    有 start／end 時，若最後一條的時間戳 >= start 且現在 < end，
-    即屬未收市，須剔除；meta 無此欄位時不剔除。
+    Yahoo 日线在交易时段内会带当日未完成的一条，其 close 为即时价，
+    不是收市价（实测 2026-12-02 14:11 UTC：GC=F 最后一条为 12-02，
+    时段至 12-03 04:59 UTC 才结束）。meta.currentTradingPeriod.regular
+    有 start／end 时，若最后一条的时间戳 >= start 且现在 < end，
+    即属未收市，须剔除；meta 无此栏位时不剔除。
     """
     regular = ((meta or {}).get("currentTradingPeriod") or {}).get("regular") or {}
     start, end = regular.get("start"), regular.get("end")
@@ -67,27 +67,27 @@ def _session_open_bar(meta: Dict, last_ts: int, now_ts: float) -> bool:
 
 
 def parse_yahoo_chart(payload: Dict, now_ts: Optional[float] = None) -> Dict:
-    """解析 Yahoo chart JSON，取最近兩個已收市交易日的收市價。
+    """解析 Yahoo chart JSON，取最近两个已收市交易日的收市价。
 
-    回傳 {"date", "close", "prev_close", "currency"}，date 為最近
-    交易日（UTC 日期，取自 timestamp）。close 為 None 的交易日
-    （如停牌日）跳過；交易時段內未收市的最後一條（即時價）剔除
-    （見 _session_open_bar；now_ts 可注入供測試）；少於兩個有效
-    收市價時拋 ValueError。
+    回传 {"date", "close", "prev_close", "currency"}，date 为最近
+    交易日（UTC 日期，取自 timestamp）。close 为 None 的交易日
+    （如停牌日）跳过；交易时段内未收市的最后一条（即时价）剔除
+    （见 _session_open_bar；now_ts 可注入供测试）；少于两个有效
+    收市价时抛 ValueError。
     """
     chart = payload.get("chart") or {}
     error = chart.get("error")
     if error:
-        raise ValueError(f"Yahoo 回傳錯誤: {error}")
+        raise ValueError(f"Yahoo 回传错误: {error}")
     results = chart.get("result") or []
     if not results:
-        raise ValueError("Yahoo 回傳無 result")
+        raise ValueError("Yahoo 回传无 result")
     result = results[0]
     meta = result.get("meta") or {}
     timestamps = result.get("timestamp") or []
     quotes = (result.get("indicators") or {}).get("quote") or []
     closes = (quotes[0].get("close") if quotes else None) or []
-    # 配對時間戳與收市價，跳過收市為空的交易日。
+    # 配对时间戳与收市价，跳过收市为空的交易日。
     days = [
         (ts, c) for ts, c in zip(timestamps, closes)
         if c is not None
@@ -97,7 +97,7 @@ def parse_yahoo_chart(payload: Dict, now_ts: Optional[float] = None) -> Dict:
             time.time() if now_ts is None else now_ts):
         days = days[:-1]
     if len(days) < 2:
-        raise ValueError(f"有效收市價不足兩日（僅 {len(days)} 日）")
+        raise ValueError(f"有效收市价不足两日（仅 {len(days)} 日）")
     (prev_ts, prev_close), (last_ts, close) = days[-2], days[-1]
     date = datetime.fromtimestamp(last_ts, tz=timezone.utc).strftime("%Y-%m-%d")
     return {
@@ -109,8 +109,8 @@ def parse_yahoo_chart(payload: Dict, now_ts: Optional[float] = None) -> Dict:
 
 
 def fetch_symbol_close(symbol: str) -> Dict:
-    """取一個 Yahoo 符號的最近收市價。query1 失敗改試 query2；
-    兩者皆失敗時拋錯（由 fetch_daily_closes 逐標的接住）。"""
+    """取一个 Yahoo 符号的最近收市价。query1 失败改试 query2；
+    两者皆失败时抛错（由 fetch_daily_closes 逐标的接住）。"""
     url_symbol = requests.utils.quote(symbol, safe="")
     last_error: Optional[Exception] = None
     for host in YAHOO_HOSTS:
@@ -122,7 +122,7 @@ def fetch_symbol_close(symbol: str) -> Dict:
             resp = requests.get(
                 url, headers={"User-Agent": USER_AGENT}, timeout=MACRO_TIMEOUT
             )
-        except Exception as e:  # 連線逾時／DNS 等：改試另一 host
+        except Exception as e:  # 连线逾时／DNS 等：改试另一 host
             last_error = e
             continue
         if resp.status_code != 200:
@@ -135,7 +135,7 @@ def fetch_symbol_close(symbol: str) -> Dict:
             continue
         parsed["symbol"] = symbol
         return parsed
-    raise ValueError(f"{symbol} 取價失敗: {last_error}")
+    raise ValueError(f"{symbol} 取价失败: {last_error}")
 
 
 def _change_pct(close: float, prev_close: float) -> float:
@@ -145,7 +145,7 @@ def _change_pct(close: float, prev_close: float) -> float:
 
 
 def _entry(cfg: Dict, fetched: Dict) -> Dict:
-    """把 config 的標的設定＋取回的收市價合成一條對照記錄。"""
+    """把 config 的标的设定＋取回的收市价合成一条对照记录。"""
     entry = {
         "symbol": cfg["symbol"],
         "name": cfg["name"],
@@ -160,17 +160,17 @@ def _entry(cfg: Dict, fetched: Dict) -> Dict:
 
 
 def fetch_daily_closes(tickers: Optional[Dict] = None) -> Dict:
-    """取全部板塊對照標的＋VIX 的最新收市價。
+    """取全部板块对照标的＋VIX 的最新收市价。
 
-    回傳 {date, fetched_at, source, symbols, vix, errors}：
-    symbols 以板塊代碼為 key；同一 Yahoo 符號只請求一次
-    （現行三組符號各不同，無共用；若日後兩組共用同一符號，
-    結果共用、註明各自帶）。單一標的失敗只記 errors，不影響其他。
-    全部失敗時 symbols／vix 為空、date 為 None。
+    回传 {date, fetched_at, source, symbols, vix, errors}：
+    symbols 以板块代码为 key；同一 Yahoo 符号只请求一次
+    （现行三组符号各不同，无共用；若日后两组共用同一符号，
+    结果共用、注明各自带）。单一标的失败只记 errors，不影响其他。
+    全部失败时 symbols／vix 为空、date 为 None。
     """
     tickers = tickers if tickers is not None else MACRO_TICKERS
     fetched_at = datetime.now(timezone.utc).isoformat()
-    # 先按 Yahoo 符號去重取價。
+    # 先按 Yahoo 符号去重取价。
     by_symbol: Dict[str, Dict] = {}
     errors: Dict[str, str] = {}
     symbols_needed = sorted({cfg["symbol"] for cfg in tickers.values()})
@@ -180,7 +180,7 @@ def fetch_daily_closes(tickers: Optional[Dict] = None) -> Dict:
         except Exception as e:
             errors[symbol] = str(e)
         time.sleep(MACRO_FETCH_DELAY)
-    # VIX 單獨取（不屬任何板塊）。
+    # VIX 单独取（不属任何板块）。
     vix_entry: Optional[Dict] = None
     vix_date: Optional[str] = None
     try:
@@ -218,8 +218,8 @@ def macro_dir(data_dir: str) -> str:
 
 
 def save_macro(data: Dict, data_dir: str) -> Optional[str]:
-    """把一日宏觀結果寫入 data/macro/<YYYY-MM-DD>.json；
-    同一日重跑覆寫同一檔。無 date（全部失敗）時不寫檔、回傳 None。"""
+    """把一日宏观结果写入 data/macro/<YYYY-MM-DD>.json；
+    同一日重跑覆写同一档。无 date（全部失败）时不写档、回传 None。"""
     date = data.get("date")
     if not date:
         return None
@@ -232,8 +232,8 @@ def save_macro(data: Dict, data_dir: str) -> Optional[str]:
 
 
 def load_latest_macro(data_dir: str) -> Optional[Dict]:
-    """讀 data/macro/ 內最新一檔（按檔名日期排序）；缺檔或
-    讀取／解析失敗時回傳 None，絕不拋錯。"""
+    """读 data/macro/ 内最新一档（按档名日期排序）；缺档或
+    读取／解析失败时回传 None，绝不抛错。"""
     try:
         directory = macro_dir(data_dir)
         if not os.path.isdir(directory):
@@ -252,27 +252,27 @@ def load_latest_macro(data_dir: str) -> Optional[Dict]:
 
 
 def update_macro(data_dir: str) -> Tuple[Optional[Dict], str, str]:
-    """pipeline 第 6 步的入口：取價 → 存檔。
+    """pipeline 第 6 步的入口：取价 → 存档。
 
-    回傳 (data 或 None, status, reason)：status 為 "ok"（至少一標的
-    取回並已存檔）或 "missing"（全部失敗／無檔可寫）；本函數本身
-    絕不拋錯，pipeline 據此填 manifest，不令整體失敗。
+    回传 (data 或 None, status, reason)：status 为 "ok"（至少一标的
+    取回并已存档）或 "missing"（全部失败／无档可写）；本函数本身
+    绝不抛错，pipeline 据此填 manifest，不令整体失败。
     """
     try:
         data = fetch_daily_closes()
-    except Exception as e:  # 防守：fetch 內部已逐標的接住，此處只防萬一
-        return None, "missing", f"取價異常: {e}"
+    except Exception as e:  # 防守：fetch 内部已逐标的接住，此处只防万一
+        return None, "missing", f"取价异常: {e}"
     if not data.get("symbols") and data.get("vix") is None:
         reason = "; ".join(
             f"{sym}: {msg}" for sym, msg in (data.get("errors") or {}).items()
-        ) or "無可用標的"
+        ) or "无可用标的"
         return None, "missing", reason
     path = save_macro(data, data_dir)
     if path is None:
-        return None, "missing", "無交易日、無法存檔"
+        return None, "missing", "无交易日、无法存档"
     missing = sorted(data.get("errors") or {})
     reason = (
-        f"已存 {os.path.basename(path)}；缺失標的: {', '.join(missing)}"
+        f"已存 {os.path.basename(path)}；缺失标的: {', '.join(missing)}"
         if missing else f"已存 {os.path.basename(path)}"
     )
     return data, "ok", reason

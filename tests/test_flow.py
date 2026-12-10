@@ -288,6 +288,11 @@ class AntGapTests(unittest.TestCase):
         self.assertEqual(classify_flow("这个位置开始空Ant", "xiaohongshu")["flow"], "flush")
         self.assertEqual(classify_flow("冲早浪前空一波臭克劳德", "xiaohongshu")["flow"], "flush")
         self.assertEqual(classify_flow("我做空了纳指", "xiaohongshu")["flow"], "flush")
+        # 2026-12-10：「已做空」；「开了…空单」中间可夹几个字，不跨标点
+        self.assertEqual(classify_flow("AMD已做空。这轮必须看到380", "guba")["flow"], "flush")
+        self.assertEqual(classify_flow("AMD和nvda一样直接开了三倍空单", "guba")["flow"], "flush")
+        self.assertEqual(classify_flow("我开了空单 NVDA", "xiaohongshu")["flow"], "flush")
+        self.assertNotIn("开了…空单", classify_flow("NVDA开了，空单还拿着吗", "guba")["hits"])
         r = classify_flow("幸亏把空单平了", "xiaohongshu")
         self.assertEqual(r["flow"], "rush")
         self.assertFalse(r.get("short_flipped"))
