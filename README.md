@@ -1,5 +1,9 @@
 # Retail Investor Motive — 散户现在的态度
 
+[打开公开看板](https://tsanhl.github.io/mom-index-retailer-public-/) · [本机安装](SETUP.md) · [设置 Discord Webhook](SETUP.md#discord-webhook)
+
+在自己的电脑上运行日报，即可把精简版简讯发送到自己的 Discord 频道。每个板块一行，代理定稿时附一句解读。Webhook 默认关闭，地址只填在本机。
+
 ## 2026-12-14 散户态度速览
 
 **① 关键词更新**　下次采集起，小红书从 49 词扩到 61 词，四个板块轮流搜。新增「纳指被套」「英伟达加仓」「ANT割肉」「比特币被套」等 12 词。NVDA、AMD 股吧也将各读 3 页。
@@ -31,7 +35,7 @@
 
 ## 结果和下一步
 
-每次运行由代理按 [每日流程](method/automation.md) 采集、运行并在任务对话里贴简讯原文。下表中的路径从项目根目录起算，周目录名用 `MM-DD-YYYY - MM-DD-YYYY` 表示起止日。
+每次运行由代理按 [每日流程](method/automation.md) 采集、读完整摘要，补充解读后发送一次并在任务对话里贴简讯原文。简讯每个板块一行，列买卖态度、情绪和市场看法，另列个股、一句 Agent 解读、警报状态与数据质量。下表中的路径从项目根目录起算，周目录名用 `MM-DD-YYYY - MM-DD-YYYY` 表示起止日。
 
 | 要看什么 | 打开哪里 | 何时更新 |
 |---|---|---|
@@ -67,7 +71,7 @@
 ```
 Claude 排程任务（每天定时）
   → Claude in Chrome 抓小红书、股吧（用户自己的 Chrome）→ 本机收档器 → data/capture/<日>/
-  → bash method/automation/run_daily.sh：pipeline（＋老虎社区 HTTP）→ 看板数据 → 摘要＋简讯（发到你选的地方）＋logging 记「每日运行检查」「每日搜索词与词表」
+  → bash method/automation/run_daily.sh --no-open --draft：pipeline（＋老虎社区 HTTP）→ 看板数据 → 摘要＋简讯草稿 → 代理补充解读后定稿发送。脚本在 logging 记「每日运行检查」「每日搜索词与词表」
 ```
 
 | 来源 | 怎么抓 | 要 AI？ | 要登录？ |

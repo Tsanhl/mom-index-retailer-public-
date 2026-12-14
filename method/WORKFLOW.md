@@ -31,14 +31,14 @@
 3b. 评论区  同一分页按 tools/xhs_comments.js（每组按赞数开前 3 篇帖） → data/capture/<日>/xhs_comments.json
 4. 股吧     Claude in Chrome 按 tools/guba_extract.js    → data/capture/<日>/guba.json
             （收档器默认合并：只替换重送的词／吧；?replace=1 才覆盖整档）
-5. 后半段   bash method/automation/run_daily.sh --no-open
+5. 后半段   bash method/automation/run_daily.sh --no-open --draft
             = pipeline.py：读今日 xhs.json、guba.json ＋ 老虎社区（HTTP）→ 存 raw → 只留 7 天内的帖 → 跨日去重
                            → 规则分析（态度／情绪／看法）→ 警报（极度看多／极度看空）
                            → 宏观收市价 → data/dashboard_data.json、data/run_manifest.json → 旧资料移到废纸篓
-            ＋ summary.py（摘要＋简讯经 notify.py 发出＋logging「每日运行检查」「每日搜索词与词表」）＋ 看板服务（127.0.0.1:8765）
+            ＋ summary.py（摘要＋简讯草稿＋logging「每日运行检查」「每日搜索词与词表」）＋ 看板服务（127.0.0.1:8765）
             ＋ 满 7 天一次每周总检（回测周报〔私有〕＋搜索词与词表周检，含词表全表＋准确率周检〔精确率／召回率〕）
               → data/weekly review - database/<这一周>/1. precision recall、2. vs market（见 automation.md 第 5 节）
-6. 汇报     代理在任务对话贴简讯。周检日标注样本并评分，单列各标签精确率与估计召回率、与上次的差异及报告路径。
+6. 汇报     代理读完整摘要，按 automation.md 第 3 节用本次运行编号补充解读、定稿并发送一次，再在任务对话贴简讯。周检日标注样本并评分，单列各标签精确率与估计召回率、与上次的差异及报告路径。
 ```
 
 顺序固定：**小红书第一、股吧第二、老虎社区第三**（`config.COLLECTION_ORDER`）。没有当日抓取档的来源记缺来源——不用合成样本、不回退、不补。

@@ -1,10 +1,10 @@
 #!/bin/bash
 # 每日唯一路线的后半段（前半段＝Claude 排程任务在 Chrome 抓小红书、股吧，见 method/automation.md）：
 #   pipeline（读今日抓取档＋老虎 HTTP）→（本机有回测资料夹时）回测记录 → 满 7 天一次每周总检（回测周报＋搜索词与词表周检）
-#   → 公开看板导出（只在原仓库）→ 摘要＋简讯（发到用户选的地方）＋logging 记「每日运行检查」「每日搜索词与词表」→ 确保看板服务在跑。
+#   → 公开看板导出（只在原仓库）→ 摘要＋简讯（--draft 等代理定稿后再发）＋logging 记「每日运行检查」「每日搜索词与词表」→ 确保看板服务在跑。
 # 非致命失败写进简讯「问题」；最后一行印到 stdout 给排程任务看。
 # 没有今日抓取档的来源会记缺来源（不补、不回退）。失败也发简讯、记 logging。
-# 用法：bash method/automation/run_daily.sh [--no-open]
+# 用法：bash method/automation/run_daily.sh [--no-open] [--draft]
 set -u
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 LOG_DIR="$ROOT/method/automation/logs"
@@ -89,7 +89,7 @@ for P in ${PROBLEMS[@]+"${PROBLEMS[@]}"}; do SUM_ARGS+=(--problem "$P"); done
 SUM=$?
 [ "$SUM" -ne 0 ] && fail "摘要 " "$SUM"
 
-# 看板服务（127.0.0.1:8765）：没在跑就在后台启动，简讯里的看板链接才打得开。
+# 看板服务（127.0.0.1:8765）：没在跑就在后台启动，供本机查看。
 if ! lsof -nP -iTCP:8765 -sTCP:LISTEN >/dev/null 2>&1; then
   nohup "$PY" frontend/server.py 8765 >> "$LOG_DIR/server.log" 2>&1 &
   echo "看板服务已在后台启动：http://127.0.0.1:8765/dashboard.html" >> "$LOG"

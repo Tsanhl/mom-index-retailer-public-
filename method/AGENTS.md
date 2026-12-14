@@ -28,7 +28,7 @@
 
 ## 每日做法
 
-照 `automation.md` 第 1 节 ①–⑥ 做（唯一路线）：收档器 → `tools/crawl_plan.py` 看清单 → Chrome 抓小红书（搜索完同一分页抓评论区 ③b）→ Chrome 抓股吧 → `bash method/automation/run_daily.sh --no-open`（摘要、简讯、logging「每日运行检查」都由它做）→ 在对话贴出 `method/automation/summaries/<日期>.message.txt` 原文，附完整摘要 `method/automation/summaries/<日期>.md` 的位置。周检日还须完成标注、评分和对比，另列结果。代码问题当场修并记 log。
+照 `automation.md` 第 1 节 ①–⑥ 做（唯一路线）：收档器 → `tools/crawl_plan.py` 看清单 → Chrome 抓小红书（搜索完同一分页抓评论区 ③b）→ Chrome 抓股吧 → `bash method/automation/run_daily.sh --no-open --draft`（生成完整摘要、简讯草稿并记日志）→ 读摘要并按 automation.md 第 3 节用本次运行编号和代理解读定稿，发送一次 → 在对话贴出 `method/automation/summaries/<日期>.message.txt` 原文，附完整摘要 `method/automation/summaries/<日期>.md` 的位置。周检日还须完成标注、评分和对比，另列结果。代码问题当场修并记 log。
 遇小红书滑块、股吧身份核实即停该来源、照跑后面的步骤，汇报里写明（Claude 不代解验证码、不代登录）。
 
 ## 汇报格式（给用户的摘要）

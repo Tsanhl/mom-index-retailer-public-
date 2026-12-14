@@ -1,5 +1,6 @@
 # 金钥与本机资料 — 绝不提交
 .env
+notify.json
 .venv/
 __pycache__/
 *.pyc

@@ -1,12 +1,13 @@
 """每日摘要：读 data/dashboard_data.json →
   method/automation/summaries/<日期>.md（完整摘要，含原文）
-  method/automation/summaries/<日期>.message.txt（给用户的简讯，几行）→ 经 notify.py 发到用户选的地方
+  method/automation/summaries/<日期>.message.txt（分板块简讯）→ 经 notify.py 发到用户选的地方
   logging/<日期>/log.md 记一行「每日运行检查」（有问题写问题，同日重跑只更新那一行）
   和一行「每日搜索词与词表」（各组搜索词命中率、今天最常见的词；换词、改词表看每周周检）
 
 用法：
   python3 method/automation/summary.py            # 写摘要＋发简讯＋记 logging＋打开摘要档
-  python3 method/automation/summary.py --no-open  # 不打开摘要档（每日自动化用这个）
+  python3 method/automation/summary.py --no-open --draft  # 等代理看完摘要后再发
+  python3 method/automation/summary.py --finalize 运行编号 --insight 解读  # 可重复传 --insight
   python3 method/automation/summary.py --quiet    # 只写摘要与简讯档（测试、无图形界面时；不发、不记 logging）
 
 主题（用户 2026-12-04）：「散户现在的态度（今天最新）」——态度（冲进／逃出）＋情绪（贪婪／恐慌）。
@@ -19,6 +20,7 @@ import os
 import subprocess
 import sys
 from datetime import datetime
+from pathlib import Path
 from typing import Dict, List, Optional
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -203,8 +205,80 @@ def funnel_line(m: Dict) -> str:
             f" → 有表态：态度 {sg.get('attitude', 0)}、情绪 {sg.get('emotion', 0)}、看法 {sg.get('stance', 0)} 帖")
 
 
-def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
-    """返回 {date, markdown, notify}；data 为 dashboard_data.json 内容。"""
+def _metric(item, share, pos, neg, up, down):
+    """买卖按权重算，情绪与看法给出实际分母。样本不足时只列条数。"""
+    counts = item.get("counts") or item
+    a, b = counts.get(pos, 0), counts.get(neg, 0)
+    if not a + b:
+        return "暂无"
+    label = item.get("label")
+    if label == "样本不足":
+        if pos == "rush":
+            return f"{a}买{b}卖（样本少）"
+        return f"{up}{a}、{down}{b}（样本少）"
+    if label == "分歧":
+        if a == b:
+            return f"{up}、{down}各{a}"
+        return f"{up}{a}、{down}{b}"
+    text = _pl(label, item.get(share), a, b, up, down).replace(" ", "")
+    if pos == "rush":
+        return f"{text}（{a + b}帖）"
+    n = b if down in (label or "") else a
+    return f"{text}（{n}/{a + b}）"
+
+
+def _attitude(f):
+    return _metric(f or {}, "rush_share", "rush", "flush", "冲进", "逃出")
+
+
+def _brief(f):
+    f = f or {}
+    values = [_attitude(f),
+              _metric(f.get("emotion") or {}, "greed_share", "greed", "fear", "贪婪", "恐慌"),
+              _metric(f.get("stance") or {}, "bull_share", "bull", "bear", "看多", "看空")]
+    return "｜".join(v for v in values if v != "暂无") or "暂无"
+
+
+def _quality(m, names, extras):
+    cf = m.get("crawl_funnel") or {}
+    stats = "暂无采集统计"
+    if cf.get("crawled"):
+        stats = f"采集{cf['crawled']['total']:,}，去重新增{cf['new']:,}"
+        signals = cf.get("signals") or {}
+        if signals:
+            stats += "｜" + "、".join(f"{name}{signals[key]}" for key, name in
+                                    (("attitude", "态度"), ("emotion", "情绪"), ("stance", "看法"))
+                                    if key in signals)
+    lines = ["**数据** " + stats]
+    boards = m.get("guba_missing_boards") or {}
+    missing = m.get("xhs_missing_keywords") or {}
+    warnings = []
+    for item in m.get("missing_sources") or []:
+        k, source = item["sector"], item["source"]
+        if source == "GUBA" and k in boards:
+            continue
+        warnings.append(f"{names.get(k, k)}缺" + {"GUBA": "股吧", "XHS": "小红书"}.get(source, source))
+    for k, words in missing.items():
+        warnings.append(f"小红书{names.get(k, k)}缺{len(words)}词")
+    if boards:
+        warnings.append("股吧缺 " + "、".join(b.removeprefix("us") for group in boards.values() for b in group))
+    warnings += [f"{k} 抓取或存档出错" for k in m.get("collection_errors") or {}]
+    warnings += [" ".join(x.split()) for x in extras or [] if x.strip()]
+    if warnings:
+        lines.append("⚠️ " + "｜".join(warnings))
+    return lines
+
+
+def _draft_marker(run):
+    return f"【待代理解读 · {run}】"
+
+
+def _insights(notes):
+    return ["**Agent 解读** " + "".join(note.strip() for note in notes)]
+
+
+def build(data: Dict, extra_issues: Optional[List[str]] = None, *, draft=False, insights=None) -> Dict:
+    """返回完整摘要、简讯与日志所需资料；data 为 dashboard_data.json 内容。"""
     latest = data.get("latest") or {}
     date = latest.get("date") or datetime.now().strftime("%Y-%m-%d")
     names = {s["key"]: s.get("name", s["key"]) for s in data.get("sectors") or []}
@@ -318,7 +392,6 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
         issues.append(f"抓取／存档出错 {k}：{str(err)[:120]}")
     # 每天只「标出」（一天帖少、起伏大）；换不换看每周的搜索词周检（method/automation/keyword_review.py）。
     issues += [x for x in (extra_issues or []) if x]
-    need_action = list(issues)   # 简讯只提要处理的问题（缺来源、出错、失败）；每天命中率偏低的词只放完整摘要
     low = [k for k in data.get("keyword_yield") or [] if k.get("source") == "XHS" and k.get("current", True)
            and k.get("posts", 0) >= 10 and k.get("stance_yield_pct", k.get("yield_pct", 100)) < 10]
     if low:
@@ -332,23 +405,27 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
     kw = keyword_lines(data, names)
     L += ["## 5. 搜索词与词表（每天记录；换词、改词表看每周周检，要用户同意）", ""] + [f"- {x}" for x in kw] + [""]
 
-    # 简讯（用户 2026-12-05：只要态度、情绪、看法〔整体＋各板块〕、个股、警报；不要链接）
-    msg = [f"散户态度 {date}（% ＝该方向占比）"]
-    if al:   # 极度看多／极度看空（严格：三项都是最强一级）放最前
-        msg.append("🔔 警报：" + "；".join(a.get("message", "") for a in al))
-    msg.append(f"整体（美股）：{_both(fa)}")
+    title = f"散户态度 {date}"
+    if not al and m.get("alerts_enabled") is not None:
+        title += "｜无极端警报" if m["alerts_enabled"] else "｜未启用警报"
+    msg = [f"**{title}**"]
+    msg += ["🔔 警报：" + a["message"] for a in al]
+    msg.append(f"**美股整体** {_brief(fa)}")
     for k in keys:
-        f = (sectors.get(k) or {}).get("flow")
-        if f:
-            msg.append(f"{names.get(k, k)}：{_both(f)}")
-            msg += [f"  · {sym}：{_both(sf)}" for sym, sf in ((sectors.get(k) or {}).get("subs") or {}).items()]
-    focus = [s for s in FOCUS if s in by_sym]
-    if focus:
-        msg.append("个股：" + "；".join(
-            f"{s} {_pl(by_sym[s]['label'], by_sym[s].get('rush_share'), by_sym[s].get('rush'), by_sym[s].get('flush'), '冲进', '逃出')}"
-            for s in focus))
-    if need_action:
-        msg.append("⚠️ 提醒：" + "；".join(need_action))
+        sector = sectors.get(k) or {}
+        name = names.get(k, k).removeprefix("美股")
+        overall = _brief(sector.get("flow"))
+        subs = {sym: _brief(sub) for sym, sub in (sector.get("subs") or {}).items()}
+        parts = [f"{sym} {value}" for sym, value in subs.items()]
+        if not subs or [v for v in subs.values() if v != "暂无"] != [overall]:
+            parts.insert(0, overall)
+        msg.append(f"**{name}** " + "｜".join(parts))
+    msg.append("**个股** " + "｜".join(f"{sym} {_attitude(by_sym.get(sym))}" for sym in FOCUS))
+    if draft:
+        msg.append(_draft_marker(run))
+    elif insights:
+        msg += _insights(insights)
+    msg += _quality(m, names, extra_issues)
     return {"date": date, "markdown": "\n".join(L), "keywords": kw,
             "issues": issues, "message": "\n".join(msg), "run_id": m.get("run_id")}
 
@@ -407,12 +484,30 @@ def weekly_note(date: str) -> Optional[str]:
     path = os.path.join(HERE, "keyword_reviews", f"{date}.md")
     if not os.path.exists(path):
         return None
-    text = open(path, encoding="utf-8").read()
+    text = Path(path).read_text(encoding="utf-8")
     if "| 小红书无抓取档，不判 |" in text:   # 整周没有小红书抓取档：缺来源，不是词的问题
         return f"搜索词周检：小红书最近没有抓取档，本周不判（报告 method/automation/keyword_reviews/{date}.md）"
     n = text.count("| 建议加词 |") + text.count("| 一周没帖 |")
     return (f"搜索词周检：建议加词 {n} 个，等你决定（报告 method/automation/keyword_reviews/{date}.md）" if n
             else "搜索词周检：不用换词")
+
+
+def _uses_discord():
+    sys.path.insert(0, HERE)
+    import notify
+    return any(m.get("method") == "webhook" and m.get("format") == "discord" for m in notify.methods())
+
+
+def _send(message):
+    sys.path.insert(0, HERE)
+    import notify
+    title, body = message.split("\n", 1)
+    # Discord 等渠道会自行加粗标题。
+    results = notify.send(title.strip("*"), body)
+    for k, error in results:
+        if error:
+            print(f"简讯 {k} 发送失败：{error}", file=sys.stderr)
+    return int(any(error for _, error in results))
 
 
 def main(argv=None) -> int:
@@ -421,15 +516,41 @@ def main(argv=None) -> int:
     ap.add_argument("--out-dir", default=OUT_DIR)
     ap.add_argument("--no-open", action="store_true")
     ap.add_argument("--quiet", action="store_true", help="只写档：不发简讯、不记 logging、不打开")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--draft", action="store_true", help="写草稿和日志，等代理补充解读再发")
+    mode.add_argument("--finalize", metavar="RUN_ID", help="只补充本次草稿的解读并发送，不重复跑分析")
+    ap.add_argument("--insight", action="append", default=[], help="代理根据本次摘要撰写的一条解读")
     ap.add_argument("--weekly", action="store_true", help="今天 run_daily 跑了搜索词周检：简讯与 logging 带一句结果")
-    ap.add_argument("--note", action="append", default=[], help="档案第一行加进简讯与摘要「每周检查」（如回测周报一句话）")
+    ap.add_argument("--note", action="append", default=[], help="档案第一行加进完整摘要「每周检查」（如回测周报一句话）")
     ap.add_argument("--problem", action="append", default=[], help="run_daily 的非致命失败（周检、回测、公开推送）：进「问题」与 logging")
     a = ap.parse_args(argv)
+    if (a.draft and a.insight) or (a.finalize is not None and (not a.finalize or not a.insight)):
+        ap.error("解读请在定稿时提供")
+    if any(not x.strip() or len(x.splitlines()) != 1 or "://" in x for x in a.insight):
+        ap.error("每条解读须为一行非空文字，不带链接")
     if not os.path.exists(a.data):
         print(f"找不到 {a.data}，请先运行 pipeline.py", file=sys.stderr)
         return 1
     with open(a.data, encoding="utf-8") as f:
-        res = build(json.load(f), extra_issues=a.problem)
+        data = json.load(f)
+    run = (data.get("run_manifest") or {}).get("run_id")
+    if (a.draft or a.finalize) and not run:
+        ap.error("缺运行编号")
+    if a.finalize:
+        path = Path(a.out_dir) / f"{data['latest']['date']}.message.txt"
+        lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+        marker = _draft_marker(run)
+        if run != a.finalize or lines.count(marker) != 1:
+            ap.error("没有匹配本次运行的待发草稿，未发送")
+        i = lines.index(marker)
+        lines[i:i + 1] = _insights(a.insight)
+        message = "\n".join(lines)
+        if len(message.encode("utf-16-le")) // 2 > 1990 and _uses_discord():
+            ap.error("简讯超过 Discord 单条发送长度，请缩短解读或提醒后再定稿")
+        path.write_text(message + "\n", encoding="utf-8")
+        print(message)
+        return 0 if a.quiet else _send(message)
+    res = build(data, extra_issues=a.problem, draft=a.draft, insights=a.insight)
     wk = weekly_note(res["date"]) if a.weekly else None
     notes = [wk] if wk else []
     message = res["message"]
@@ -452,12 +573,8 @@ def main(argv=None) -> int:
     print(f"摘要已写：{path}")
     print(message)
     if not a.quiet:
-        sys.path.insert(0, HERE)
-        import notify
-        title, body = message.split("\n", 1)
-        for k, e in notify.send(title, body):
-            if e:
-                print(f"简讯 {k} 发送失败：{e}", file=sys.stderr)
+        if not a.draft:
+            _send(message)
         print("已记 " + os.path.relpath(log_daily(res, wk), ROOT))
         log_keywords(res)
         if not a.no_open:

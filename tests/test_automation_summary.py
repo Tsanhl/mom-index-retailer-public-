@@ -52,11 +52,15 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("纳指 5.0%", md)
         self.assertIn("说明：3 帖同时出现在多个板块（两边都算）", md)
         self.assertNotIn("两边都算", res["message"])   # 说明不是问题
-        self.assertEqual(res["message"].split("\n")[:3],
-                         ["散户态度 2026-12-04（% ＝该方向占比）", "整体（美股）：偏冲进 60%", "美股大盘：偏冲进 60%"])
-        self.assertIn("个股：NVDA 逃出", res["message"])
-        self.assertIn("⚠️ 提醒：Anthropic 缺 GUBA", res["message"])
-        # 2026-12-05 用户：简讯只要态度／情绪／看法、个股、警报；不要链接，每天低命中率的词只放完整摘要
+        msg = res["message"]
+        self.assertTrue(msg.startswith("**散户态度 2026-12-04**"))
+        self.assertIn("**美股整体** 偏冲进60%（10帖）", msg)
+        self.assertIn("**大盘** 偏冲进60%（10帖）", msg)
+        self.assertIn("**个股** NVDA 逃出", msg)
+        self.assertNotIn("\n\n", msg)
+        self.assertNotIn("###", msg)
+        self.assertIn("⚠️ Anthropic缺股吧", msg)
+        # 简讯不要链接，每天低命中率的词只放完整摘要
         self.assertNotIn("http", res["message"])
         self.assertNotIn("纳指 5.0%", res["message"])
 
@@ -70,7 +74,7 @@ class SummaryTests(unittest.TestCase):
             p.write_text(json.dumps(DATA, ensure_ascii=False), encoding="utf-8")
             self.assertEqual(summary.main(["--data", str(p), "--out-dir", d, "--quiet"]), 0)
             self.assertTrue((Path(d) / "2026-12-04.md").exists())
-            self.assertTrue((Path(d) / "2026-12-04.message.txt").read_text(encoding="utf-8").startswith("散户态度 2026-12-04"))
+            self.assertTrue((Path(d) / "2026-12-04.message.txt").read_text(encoding="utf-8").startswith("**散户态度 2026-12-04"))
 
     def test_emotion_and_alerts(self):
         import copy
@@ -92,7 +96,8 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("## 🔔 今日警报", md)
         lines = res["message"].split("\n")
         self.assertEqual(lines[1], "🔔 警报：整体极度看多：态度冲进、情绪贪婪、看法看多")   # 警报放简讯最前
-        self.assertTrue(lines[2].startswith("整体（美股）：偏冲进 60%，情绪贪婪 80%"))
+        self.assertIn("**美股整体** 偏冲进60%（10帖）｜贪婪80%（8/10）", lines[2])
+        self.assertNotIn("无极端警报", res["message"])
 
     def test_daily_log_row_once_per_day(self):
         res = summary.build(DATA)
@@ -116,12 +121,20 @@ class SubsectionTest(unittest.TestCase):
         d["sectors"].append({"key": "crypto", "name": "加密货币"})
         res = summary.build(d)
         lines = res["message"].splitlines()
-        i = lines.index(next(l for l in lines if l.startswith("加密货币：")))
-        self.assertTrue(lines[i + 1].startswith("  · BTC：逃出 80%"))
-        self.assertTrue(lines[i + 2].startswith("  · ETH："))
+        crypto = next(line for line in lines if line.startswith("**加密货币**"))
+        self.assertIn("｜BTC 逃出80%", crypto)
+        self.assertIn("｜ETH 暂无", crypto)
         md = res["markdown"]
         self.assertIn("#### 加密货币 · BTC", md)
         self.assertIn("比特币加仓了", md[md.index("#### 加密货币 · BTC"):])
+
+
+    def test_no_duplicate_crypto_total(self):
+        small = {"label": "样本不足", "counts": {"rush": 0, "flush": 3}}
+        sector = {"flow": small, "subs": {"BTC": small, "ETH": {}}}
+        msg = summary.build({"latest": {"sectors": {"crypto": sector}}})["message"]
+        self.assertIn("BTC 0买3卖（样本少）｜ETH 暂无", msg)
+        self.assertEqual(msg.count("0买3卖"), 1)
 
 
 class SummaryExtrasTest(unittest.TestCase):
@@ -137,9 +150,10 @@ class SummaryExtrasTest(unittest.TestCase):
         one = md[md.index("## 一句话"):]
         self.assertLess(one.index("警报"), one.index("整体"))
         self.assertIn("小红书 美股大盘 2 个搜索词没抓到：纳指抄底、美股清仓", md)
-        self.assertIn("⚠️ 提醒：", res["message"])
+        self.assertIn("美股大盘缺2词", res["message"])
         self.assertIn("公开看板推送失败", res["message"])
-        self.assertNotIn("抓回", res["message"])          # 抓取总数只在完整摘要与看板
+        self.assertIn("采集10，去重新增5", res["message"])
+        self.assertNotIn("纳指抄底", res["message"])
 
     def test_note_and_problem_flags(self):
         with tempfile.TemporaryDirectory() as d:
@@ -167,6 +181,59 @@ class SummaryExtrasTest(unittest.TestCase):
             self.assertIn("规则未经回测", summary.build(self.DATA)["markdown"])
         with tempfile.TemporaryDirectory() as d, patch.object(summary, "BACKTEST_DIR", d):
             self.assertIn("规则还在回测", summary.build(self.DATA)["markdown"])
+
+
+class BriefTest(unittest.TestCase):
+    def test_analysis_order_and_samples(self):
+        d = dict(DATA, run_manifest={"alerts_enabled": True,
+                 "crawl_funnel": FunnelAndMixedTest.CF,
+                 "missing_sources": [{"source": "GUBA", "sector": "ant"}],
+                 "guba_missing_boards": {"ant": ["usANT"], "crypto": ["usIBIT"]}})
+        d["flow_all"] = dict(FLOW, emotion={"label": "恐慌", "greed": 0, "fear": 5, "greed_share": 0},
+                             stance={"label": "样本不足", "bull": 1, "bear": 0, "bull_share": 100})
+        msg = summary.build(d, insights=["分开看情绪和买卖。"])["message"]
+        self.assertIn("恐慌100%（5/5）", msg)
+        self.assertIn("看多1、看空0（样本少）", msg)
+        self.assertNotIn("看多100%", msg)
+        headings = ["无极端警报", "**个股**", "**Agent 解读**", "分开看情绪", "**数据**", "采集2,727"]
+        self.assertEqual([msg.index(x) for x in headings], sorted(msg.index(x) for x in headings))
+        self.assertIn("态度44、情绪16、看法29", msg)
+        self.assertEqual(msg.count("股吧"), 1)
+        self.assertNotIn("\n\n", msg)
+        self.assertEqual(len(msg.splitlines()), 8)
+        self.assertIn("股吧缺 ANT、IBIT", msg)
+        d["run_manifest"]["alerts_enabled"] = False
+        msg = summary.build(d)["message"]
+        self.assertIn("未启用警报", msg)
+        self.assertNotIn("无极端警报", msg)
+        self.assertNotIn("Agent 解读", msg)
+
+    def test_finalize_matching_draft_once(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(summary, "_uses_discord", return_value=True), \
+                patch.object(summary, "_send", return_value=0) as send, \
+                patch.object(summary, "log_daily", return_value=tmp), patch.object(summary, "log_keywords"), \
+                contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            data = Path(tmp) / "data.json"
+            data.write_text(json.dumps(DATA))
+            args = ["--data", str(data), "--out-dir", tmp, "--no-open"]
+            msg = Path(tmp) / "2026-12-04.message.txt"
+            self.assertEqual(summary.main(args + ["--draft", "--problem", "缺热帖评论"]), 0)
+            pending = msg.read_text()
+            for extra in (["--finalize", "wrong", "--insight", "旧批次"], ["--finalize", "r1"],
+                          ["--finalize", "r1", "--insight", "长" * 2000]):
+                with self.assertRaises(SystemExit):
+                    summary.main(args + extra)
+            self.assertEqual(msg.read_text(), pending)
+            send.assert_not_called()
+            finish = args + ["--finalize", "r1", "--insight", "大盘买入居多。", "--insight", "注意样本量。"]
+            self.assertEqual(summary.main(finish), 0)
+            text = msg.read_text().rstrip()
+            self.assertIn("**Agent 解读** 大盘买入居多。注意样本量。", text)
+            self.assertIn("缺热帖评论", text)
+            self.assertNotIn("待代理", text)
+            with self.assertRaises(SystemExit):
+                summary.main(finish)
+            send.assert_called_once_with(text)
 
 
 class RunDailyTest(unittest.TestCase):
