@@ -30,7 +30,7 @@ AUTHOR_NAME, AUTHOR_EMAIL = "Tsanhl", "Tsanhl@users.noreply.github.com"
 # 不进公开仓库：本机运行资料、logging 内容（只留写法指南）、摘要、周检报告、运行输出、密钥档。
 EXCLUDE_PREFIX = ("data/", "logging/", "method/automation/summaries/", "method/automation/logs/",
                   "method/automation/keyword_reviews/",
-                  "method/backtest recording/")   # 2026-12-05 用户：回测记录只给私有
+                  "method/backtest recording/")   # 2026-12-05 用户：回测记录只给私有（每周资料库在 data/ 下，已排除）
 EXCLUDE_EXACT = {".env", "tests/test_backtest_recording.py"}
 KEEP_EXACT = {"logging/README.md"}
 # 公开看板数据里不能出现的东西（与 publish_public.LEAK_MARKS 同义）。

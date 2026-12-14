@@ -1,9 +1,6 @@
 # 每日自动化 — 散户态度（唯一路线）
 
-> 状态（2026-12-04）：路线、简讯、自动记 logging 都已做好、可手动跑；**排程时间未定**——用户给时间（如每天 06:30），
-> Claude 照第 4 节建 Claude 桌面排程任务，就全自动。
-> 2026-12-04 用户：「只要一条路」——抓取要 AI（Claude in Chrome），所以整条路就交给 Claude 排程任务；
-> 股吧 HTTP 后备、「用今日较早 raw 补」、不经 agent 单独排程 `run_daily.sh` 都已拿掉。
+> 手动和定时运行共用下列流程。每日时刻由桌面任务设定，仓库本身不会启动排程。周检依附每日运行，抽样后须由代理标注、评分和汇报。
 
 ## 1. 唯一路线
 
@@ -11,10 +8,13 @@
 [每天定时] Claude 桌面排程任务（Mac 开着、Claude 桌面 app 开着、Chrome 开着且已登录小红书）
   ① 启动收档器            python3 tools/capture_receiver.py（后台；已在跑就跳过：
                           lsof -nP -iTCP:8766 -sTCP:LISTEN 有输出＝已在跑）
-  ② 看今天抓什么          python3 tools/crawl_plan.py   → 小红书词表 xhs、股吧 PLAN guba（都来自 config.py）
+  ② 看今天抓什么          python3 tools/crawl_plan.py   → 按 xhs 原顺序轮流搜四组（共 61 词），股吧按 guba 页数
   ③ 抓小红书（Chrome）    每天开新分页；先确认已登录（看到登录框＝缺来源，不代登录）；
                           tools/xhs_extract.js 的步骤，每词一次 → data/capture/<日>/xhs.json
-  ④ 抓股吧（Chrome）      新分页；tools/guba_extract.js 的步骤，PLAN 一次跑完 → data/capture/<日>/guba.json
+  ③b 小红书评论区（同一分页，2026-12-13）  tools/xhs_comments.js：每组按赞数开前 3 篇帖（config XHS_COMMENT_NOTES），
+                          读一级评论约 60 条＋帖子正文 → data/capture/<日>/xhs_comments.json（不记评论人名字和属地）
+  ④ 抓股吧（Chrome）      新分页；按 tools/guba_extract.js 分批跑 PLAN，每批最多 8 页 → data/capture/<日>/guba.json
+                          usNVDA、usAMD 各 3 页，usANT 6 页，其余默认各 2 页。遇身份核实立即停该来源。
                           （两个抓取函数换日会自动清空分页里昨天的行）
   ⑤ 后半段（一条命令）    bash method/automation/run_daily.sh --no-open
         pipeline.py：读 ③④ 的抓取档 ＋ 老虎社区 HTTP → 7 天窗口 → 跨日去重 → 规则分析（态度／情绪／看法）
@@ -22,6 +22,8 @@
         回测记录（私有本机才有）→ backtest.py record
         每周总检：距上次搜索词周检满 7 天（同日重跑刷新）→ backtest.py weekly（私有本机才有）→ keyword_review.py --log
                      （回测周报＋搜索词与词表周检，各在 logging 记一行；周检失败也记「搜索词周检失败」，不影响当日）
+                     → accuracy.py sample --log：抽准确率周检样本（precision／recall），logging 记「准确率周检…待标」
+                     （样本与回测在 data/weekly review - database/<周>/，搜索词报告在 method/automation/keyword_reviews/）
         publish_public.py --push --daily：公开看板（去掉原话）导出到 docs/，只提交 docs/ 并推送到私有仓库 origin
                      （失败：写进今天简讯「问题」、logging 记一行，今日结果照出；.env PUBLIC_SITE=0 关；
                       origin 不是原仓库〔别人下载的副本〕就整步跳过）
@@ -36,7 +38,8 @@
   ⑥ 汇报＋修                看 ⑤ 最后一行和 logging/<日>/log.md 里今天「未修」的行；
                           Claude 在排程任务的对话里贴出今天的简讯（summaries/<日>.message.txt 原文）；
                           「问题」里是代码／流程问题的（失败、抓取出错）当场修、跑测试、重跑 ⑤，logging 另记一行「已修」；
-                          抓取来源问题（滑块、身份核实）照写、不代解；有搜索词周检「建议换」就列出问用户
+                          抓取来源问题（滑块、身份核实）照写、不代解；有搜索词周检「建议加词」就列出问用户；
+                          今天抽样成功就按第 5 节补齐 gold 并评分，即使待标为 0 也要评分。对比结果在简讯后单列。
 ```
 
 某一步失败不会换路：没有抓取档的来源记**缺来源**（看板、摘要、简讯「问题」都写明），不补假数据、不当作零情绪。
@@ -72,7 +75,7 @@ Anthropic：逃出 69%，情绪分歧（贪婪 50%），看法看多 66%
   · BTC：逃出 90%，…
   · ETH：帖太少（…）
 个股：NVDA 冲进 65%；AMD …；ANT 逃出 67%
-⚠️ 提醒：…                      ← 只在要处理时：缺来源、抓取出错、周检建议换词、推送失败
+⚠️ 提醒：…                      ← 只在要处理时：缺来源、抓取出错、周检建议加词、推送失败
 ```
 
 **发到哪**（同 dashboard - macro 的做法）：设定档 `~/.config/retail-investor-motive/notify.json`（在仓库外，可放链接；没有就用默认）。
@@ -95,7 +98,7 @@ python3 method/automation/notify.py test      # 发一条测试
 
 另外还有：看板 http://127.0.0.1:8765/dashboard.html（`run_daily.sh` 会确保服务在跑）；完整摘要 `summaries/<日>.md`（含原文，只在本机）。
 
-## 4. 排程（用户给时间后建；之后全自动）
+## 4. 排程（用户给时间后建）
 
 用 **Claude 桌面排程任务**（抓取要 Claude in Chrome，只有它能每天自动做 ③④）。用户说「每天 HH:MM」，Claude 用排程工具建：
 cron `MM HH * * *`（本机时间），taskId `retail-investor-motive-daily`，指令如下（建任务时把 <本项目资料夹的绝对路径> 换成本机路径）。改时间只改排程；改流程只改本档，不改指令。
@@ -105,7 +108,8 @@ cron `MM HH * * *`（本机时间），taskId `retail-investor-motive-daily`，�
 先读 method/AGENTS.md，再严格照 method/automation.md 第 1 节 ①–⑥ 做。
 遇小红书滑块或股吧身份核实：存档、停止该来源、照跑后面的步骤，简讯「问题」会写明（不代解验证码、不代登录）。
 第 ⑤ 步之后看它最后一行和 logging/<今天>/log.md 里今天「未修」的行：代码／流程问题当场修、跑测试、重跑第 ⑤ 步，
-并在 logging/<今天>/log.md 记一行。最后在本对话贴出 method/automation/summaries/<今天>.message.txt 的原文。
+并在 logging/<今天>/log.md 记一行。最后在本对话贴出 method/automation/summaries/<今天>.message.txt 的原文并给出完整摘要路径。
+周检日完成第 5 节的标注和评分，单列对比、问题、报告位置及下次复核计划。
 不改门槛、词表、搜索词（要改先问用户）。
 ```
 
@@ -121,16 +125,39 @@ cron `MM HH * * *`（本机时间），taskId `retail-investor-motive-daily`，�
 
 ## 5. 搜索词与词表：每天记录、每周总检、改了就记
 
+先分清三种「关键词」（2026-12-14 说明）：搜索词只有小红书用（`config.SEARCH_KEYWORDS` 只有 `xiaohongshu` 一组，代码没有个数上限）；股吧按吧、老虎按代码抓，不是搜索词，资料行里的 `keyword` 栏位装的是吧代码／股票代码；分类词表（`analyzer/flow_keywords.json`、`analyzer/keywords.json`）三个来源共用。本节的「搜索词周检」只判小红书搜索词，股吧／老虎只列吧／代码的帖数与命中。
+
+- **试用和复核**：每轮按美股大盘、半导体、Anthropic、加密货币各取一词，组内按配置排序。第 4、6、8 轮共 12 个试用词，按现有命中率规则参加周检。周检时一并查看最近 7 天完整摘要中 usNVDA、usAMD 第 3 页的新增帖数，未收齐的天数单列，不自动改页数。
 - **每天**（用户 2026-12-06：每天记搜索词，持续改进）：logging 记一行「每日搜索词与词表」，摘要第 5 段同一份——
   各组小红书搜索词「含看法」命中率（今天 ≥5 帖的词：平均、最高、最低），和今天最常见的态度／看法／情绪词（`dashboard_data.json` 的 `word_hits`，公开版不带）。
   另外摘要「问题」段列出今天「含看法」<10% 的词（≥10 帖才列）——只标出，不换。一天一个词只有几十帖，起伏大。
 - **每周总检**（用户 2026-12-04 选每周；2026-12-06：回测＋搜索词＋词表全表同一天）：`run_daily.sh` 距上次满 7 天先跑回测周报（私有本机才有），再跑 `keyword_review.py --log`：
   合 7 天小红书抓取档，每个词搜回的帖都算在该词下，用现行词表重算；
-  在用的词 ≥20 帖且「含看法」<10% →「建议换」；停用的词 ≥20 帖且 ≥15% →「可换回」；在用但一周没帖 →「一周没帖」。
+  在用的词 ≥20 帖且「含看法」<10% →「建议加词」；停用的词 ≥20 帖且 ≥15% →「可换回」；在用但一周没帖 →「一周没帖」。
   报告还列**词表全表**：态度、看法、情绪每个词表的每个词一周命中几帖，0 次的词列在一起（只列出，删不删、加不加由用户决定）；开头带本周回测一句话。
-  报告写 `method/automation/keyword_reviews/<日期>.md`，并在 `logging/<日期>/log.md` 记一行「搜索词周检…未修（等用户决定）」（同日重跑只更新那一行）；当天简讯带一句「搜索词周检：建议换 N 个」。
-- **换词**：Claude 汇报「建议换」的词与替补（「可换回」的旧词，或用 Chrome 试抓的新词与其命中率）；**用户同意才改** `config.SEARCH_KEYWORDS`，改完在 logging 另记一行（换了什么、根据哪份周检）。
-- 门槛 20 帖／10%／15% 是建议值（`keyword_review.py` 顶部），用户可改。
+  报告写 `method/automation/keyword_reviews/<日期>.md`，并在 `logging/<日期>/log.md` 记一行「搜索词周检…未修（等用户决定）」（同日重跑只更新那一行）；当天简讯带一句「搜索词周检：建议加词 N 个」。
+- **加词**（用户 2026-12-13：「意思一样的两个都留，换上新词、原词也留，能多抓到东西」）：命中低的词**不删**，Claude 汇报「建议加词」的词，
+  并提同组同意思、按高命中写法（动作／问句：被套、止盈、亏了、还能买吗）的新词（或「可换回」的旧词）；**用户同意才加**到 `config.SEARCH_KEYWORDS`，
+  改完在 logging 另记一行（加了什么、根据哪份周检）。股吧冷清的吧、老虎冷清的代码也一样：原有的留，只加活跃的（先看第一页 7 天几帖）。
+- **每周总检资料库**（用户 2026-12-13）：`data/weekly review - database/`，一周一个资料夹（`MM-DD-YYYY - MM-DD-YYYY`），里面两份：
+  - `1. precision recall/`：准确率周检（下面），`precision/`、`recall/` 各一份 `sample.csv`、`report.md`；
+  - `2. vs market/`：回测周报 `report.md`（散户情绪 vs 实际涨跌：先列「这一周」，再列累积的全部记录）＋一句话 `note.txt`（当天摘要带上）。
+  - 根目录：`index.md`（一周一行：准确率最后一次计分＋回测一句话）、`trend.md`、`history.jsonl`、`gold.csv`。路径都由 `weekly_db.py` 管。
+  - git：只有数字的 `index.md`、`trend.md`、`history.jsonl`、各周 `2. vs market/` 入私有仓库；含帖子原话的 `1. precision recall/`、`gold.csv` 只在本机；公开仓库都不带。
+- **准确率周检**（用户 2026-12-13：精确率、召回率；与每周总检同一天）：看词表判得准不准、漏了多少。
+  - `accuracy.py sample` 从这一周的帖（范围同搜索词周检，用现行词表重算；小红书评论区也抽）抽两份样本：
+    precision＝规则判成冲进／逃出／在问／贪婪／恐慌／看多／看空的帖各随机 ≤25 帖；recall＝全部帖随机 150 帖。
+  - Claude 照 `method/AGENTS.md`「什么算、什么不算」在 `sample.csv` 填 `gold_flow`／`gold_emotion`／`gold_stance`
+    （取值见 `accuracy.py` 开头；以前各周标过的同一帖自动带入），再跑 `accuracy.py score --log`。
+  - 报告（`<这一周>/1. precision recall/`）：`precision/report.md`（每个标签判对几成，**全部误判原文**）、
+    `recall/report.md`（估计召回率＝判对的 ÷（判对的＋估计漏掉的），**全部漏判原文**）。
+  - **一周一周对照**：`trend.md`（每次 score 一行：周、规则版本、各标签 P／R、改了什么；数字来自 `history.jsonl`）。
+  - **代理交付**：对两个样本按原文独立标注，同一帖保持一致。运行 `python3 method/automation/accuracy.py score --end YYYY-MM-DD --log`（日期填本次周检结束日）。检查退出码、当周两份报告、`index.md` 和 `trend.md`。无样本、标注不齐或评分失败时写明原因，不用历史结果代替本周。
+  - **对比与计划**：在任务对话的简讯原文后单列周起止日、规则版本、两个样本量、七个标签的 P 和估计 R。与上一周末次评分比较，列出百分点变化和版本差异。若同周改过规则，另与同周改前分开比。没有上一周数据写「无上周基线」，无分母写「—」。说明缺来源和小样本，给出两份报告与趋势文件路径、主要误判和漏判、下一周要验证的事项。不得把分类召回率当作采集覆盖率。
+  - **改进的方法**（用户 2026-12-13：以后就照这个改）：score 记「改前」→ 看误判、漏判原文，Claude 提改词表建议，**用户同意才改**
+    （规则 7），改了记 logging → 再跑 `sample`（precision 按新规则重抽，recall 不变，标过的自动带入，只标新抽到的）→ 标 →
+    `score --note "改了什么"` 记「改后」。同一份样本改完再测会偏高（照着错例改的）；真正的效果看下一周新样本那一行。
+- 门槛 20 帖／10%／15% 是建议值（`keyword_review.py` 顶部），用户可改；准确率样本数 25／150 在 `accuracy.py` 顶部。
 
 ## 6. 摘要内容（`method/automation/summaries/<日期>.md`）
 
@@ -142,11 +169,14 @@ cron `MM HH * * *`（本机时间），taskId `retail-investor-motive-daily`，�
 4. **问题**：缺来源、股吧没抓到的吧、小红书没帖的搜索词（中途停）、抓取出错（含老虎社区连不上）、周检／推送等非致命失败、
    今天命中率偏低的搜索词；跨板块重复帖数另作说明。
 5. **搜索词与词表**：同 logging「每日搜索词与词表」那一行（不进简讯）。
-6. **每周检查**（有才列）：回测一句话、搜索词周检一句话。
+6. **每周检查**（有才列）：回测一句话、搜索词周检一句话。完整摘要和简讯在评分前生成，评分结果另见第 5 节的周检资料库、日志和任务对话。
+
+**评论区**（2026-12-13）：整体与各组在「看法」之后多一行「评论区（N 篇热帖、M 条评论，单独算）」：评论的冲进／逃出、情绪、看法帖数，
+再列情绪最强的评论（贪婪、恐慌各 2 条）。评论**不并进**上面三项的占比（一篇热帖几十条评论会压过别的帖），只在完整摘要与看板，不进简讯。
 
 **简讯**（`<日期>.message.txt`，排程任务贴出这份；用户 2026-12-05：只要态度、情绪、看法〔整体＋各板块〕、个股、警报，不要链接）：
 题目 → 🔔 警报（有才列）→ 整体（美股）→ 各组各一行（加密货币下加 BTC、ETH 两行） → 个股（标签后加该方向占比，如「偏逃出 61%」；拉锯／分歧写冲进、贪婪、看多那边；帖太少写帖数不给 %）→「⚠️ 提醒」（只在有要处理的事时：缺来源、抓取出错、周检／推送失败、
-周检建议换词）。抓取总数、方向不一致说明、每天命中率偏低的词、每周一句都只在完整摘要与看板。
+周检建议加词）。抓取总数、方向不一致说明、每天命中率偏低的词、每周一句都只在完整摘要与看板。
 
 ## 7. 档案
 
@@ -154,12 +184,15 @@ cron `MM HH * * *`（本机时间），taskId `retail-investor-motive-daily`，�
 |---|---|
 | `tools/capture_receiver.py` | 收档器（127.0.0.1:8766），Chrome 抓到的行经 `capture.html` 交给它写 `data/capture/<日>/` |
 | `tools/crawl_plan.py` | 印出今天的小红书词表与股吧 PLAN（来自 config） |
-| `tools/xhs_extract.js`、`tools/guba_extract.js` | Chrome 抓取的步骤与页内函数 |
+| `tools/xhs_extract.js`、`tools/xhs_comments.js`、`tools/guba_extract.js` | Chrome 抓取的步骤与页内函数（小红书搜索、小红书评论区、股吧） |
 | `method/automation/run_daily.sh` | 后半段：pipeline → 周检（满 7 天）→ 摘要＋简讯＋logging → 看板服务；失败也发简讯、记 logging；输出写 `logs/<日期>.log` |
 | `method/automation/summary.py` | 读 `data/dashboard_data.json` 写摘要与简讯档、发简讯、记「每日运行检查」（`--no-open` 不打开档，`--quiet` 只写档） |
 | `method/automation/notify.py`、`notify.example.json` | 简讯发送（设定档 `~/.config/retail-investor-motive/notify.json`）；`status`／`test`／`send` |
 | `method/automation/logbook.py` | 在 `logging/<日>/log.md` 加或更新一行（同记号同日一行）；每日运行检查、周检、失败共用 |
 | `method/automation/keyword_review.py` | 搜索词与词表周检（每周总检的后半；词表全表） |
+| `method/automation/accuracy.py` | 准确率周检：抽 precision／recall 样本、gold 标完后算精确率与召回率 |
+| `method/automation/weekly_db.py` | 每周总检资料库的路径（周资料夹、`1. precision recall`、`2. vs market`）与 `index.md` |
+| `data/weekly review - database/` | 每周总检资料库（第 5 节）：每周的准确率样本与报告、回测周报；`index.md`、`trend.md` 一周一周对照 |
 | `method/automation/publish_public.py` | 每日：看板去掉原话导出到 `docs/`，只推私有仓库 origin |
 | `method/automation/release_public.py` | 用户说「发布公开」才用：已提交的档去掉本机资料，同步到公开仓库（先预览，`--push` 才推） |
 | `method/automation/summaries/`、`logs/` | 每日摘要与简讯、运行输出与 messages.log（`.gitignore` 排除） |

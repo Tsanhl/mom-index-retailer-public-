@@ -7,8 +7,7 @@ from urllib.parse import unquote, urlsplit
 FRONTEND_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(os.path.dirname(FRONTEND_DIR), "data")
 PUBLIC_DATA_FILES = {"dashboard_data.json"}  # 看板只读这一个档
-# 单一数据源：/data/<file> 只映射到项目根目录 data/，不再读 frontend/data/ 复本。
-# xhs_posts.json 已移出白名单：该文件不存在、看板未使用，不再同步、不再提供。
+# 单一数据源：/data/<file> 只映射到项目根目录 data/。
 
 class NoCacheHandler(http.server.SimpleHTTPRequestHandler):
     def translate_path(self, path):

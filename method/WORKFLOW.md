@@ -1,6 +1,6 @@
 # Retail Investor Motive（散户动向）— 工作流程（现行）
 
-> 最后更新：2026-12-04（只有一条路：小红书、股吧由 Claude in Chrome 抓，老虎由 pipeline HTTP 读）。2026-12-04 之前的旧版全文（含 X、小红书 API、Playwright、评论入分等已移除的做法）存于 `logging/history_before_2026-12-04.md`（只在原作者本机，logging 内容不上传），只作追溯。
+> 最后更新：2026-12-14（四组轮流搜索，股吧按吧指定页数）。输出路径和复核计划见 README「结果和下一步」。
 > 规则与范围见同目录 `AGENTS.md`；自动化见 `automation.md`；问题与修复见 `logging/`。
 
 ## 1. 要回答的问题
@@ -11,12 +11,14 @@
 
 | 键 | 名称 | 代码 | 股吧 | 老虎社区 |
 |---|---|---|---|---|
-| `nasdaq` | 美股大盘 | SPY、QQQ、^NDX | usQQQ、usSPY | SPY、QQQ |
-| `us_semis` | 美股半导体 | SOXX、SMH、AMD、NVDA | usNVDA、usAMD、usSOXX、usSMH | 同代码 |
+| `nasdaq` | 美股大盘 | SPY、QQQ、^NDX | usQQQ、usSPY、usTQQQ | SPY、QQQ、TQQQ |
+| `us_semis` | 美股半导体 | SOXX、SMH、AMD、NVDA | usNVDA、usAMD、usSOXX、usSMH、usSOXL | 同代码＋SOXL |
 | `ant` | Anthropic | ANT | usANT | ANT |
-| `crypto` | 加密货币 | BTC、ETH | usIBIT（比特币现货 ETF；帖算 BTC） | BTC、ETH、IBIT、ETHA（ETF 帖算币） |
+| `crypto` | 加密货币 | BTC、ETH | usIBIT（比特币现货 ETF；帖算 BTC）、usMSTR（微策略；要提到币才算） | BTC、ETH、IBIT、ETHA（ETF 帖算币）、MSTR（要提到币才算） |
 
-加密货币组（`asset: "crypto"`，用户 2026-12-06）：东财没有币本身的吧，以太坊 ETF 吧 7 天几乎没帖，所以股吧只抓 IBIT；币帖只在这一组计（美股组里没提美股代码的币帖仍不计）；这一组的小红书帖要真的提到币（比特币、以太坊、BTC、币圈…），模糊搜索带回来的美股帖、杂谈帖记「没提币」不计（股吧 IBIT 吧、老虎币页的帖本来就是币帖，不查）。组下分 BTC、ETH 两个子项（`subsections`）：提到该币、或来自该币的吧／页的帖另算一份，看板与摘要各列占比和原文；组卡只给全组合计（含没点名币种的帖）。宏观对照 BTC-USD（币本身，不是同名的灰度信托 BTC）。
+命中低的搜索词、冷清的吧**原有的都留，只加新的**。小红书 61 词（见 `config.SEARCH_KEYWORDS`），以 `tools/crawl_plan.py` 输出的交错顺序为准。
+
+加密货币组（`asset: "crypto"`，用户 2026-12-06）：东财没有币本身的吧，以太坊 ETF 吧 7 天几乎没帖，股吧抓 IBIT 和 MSTR，MSTR 只计提到币的帖；币帖只在这一组计（美股组里没提美股代码的币帖仍不计）；这一组的小红书帖要真的提到币（比特币、以太坊、BTC、币圈…），模糊搜索带回来的美股帖、杂谈帖记「没提币」不计（股吧 IBIT 吧和老虎币页免查，老虎 MSTR 仍须提到币）。组下分 BTC、ETH 两个子项（`subsections`）：提到该币、或来自该币的吧／页的帖另算一份，看板与摘要各列占比和原文；组卡只给全组合计（含没点名币种的帖）。宏观对照 BTC-USD（币本身，不是同名的灰度信托 BTC）。
 
 个股表另列「组外热门代码」：帖中提到、不属各组、至少 3 帖的代码（`analyzer/symbols.py` 认代码，`analyzer/flow.ticker_flow` 汇总）。
 
@@ -26,6 +28,7 @@
 1. 收档器   python3 tools/capture_receiver.py            # 127.0.0.1:8766（后台）
 2. 清单     python3 tools/crawl_plan.py                  # 今天的小红书词表与股吧 PLAN（来自 config）
 3. 小红书   Claude in Chrome 按 tools/xhs_extract.js     → data/capture/<日>/xhs.json
+3b. 评论区  同一分页按 tools/xhs_comments.js（每组按赞数开前 3 篇帖） → data/capture/<日>/xhs_comments.json
 4. 股吧     Claude in Chrome 按 tools/guba_extract.js    → data/capture/<日>/guba.json
             （收档器默认合并：只替换重送的词／吧；?replace=1 才覆盖整档）
 5. 后半段   bash method/automation/run_daily.sh --no-open
@@ -33,7 +36,9 @@
                            → 规则分析（态度／情绪／看法）→ 警报（极度看多／极度看空）
                            → 宏观收市价 → data/dashboard_data.json、data/run_manifest.json → 旧资料移到废纸篓
             ＋ summary.py（摘要＋简讯经 notify.py 发出＋logging「每日运行检查」「每日搜索词与词表」）＋ 看板服务（127.0.0.1:8765）
-            ＋ 满 7 天一次每周总检（回测周报〔私有〕＋搜索词与词表周检，含词表全表）
+            ＋ 满 7 天一次每周总检（回测周报〔私有〕＋搜索词与词表周检，含词表全表＋准确率周检〔精确率／召回率〕）
+              → data/weekly review - database/<这一周>/1. precision recall、2. vs market（见 automation.md 第 5 节）
+6. 汇报     代理在任务对话贴简讯。周检日标注样本并评分，单列各标签精确率与估计召回率、与上次的差异及报告路径。
 ```
 
 顺序固定：**小红书第一、股吧第二、老虎社区第三**（`config.COLLECTION_ORDER`）。没有当日抓取档的来源记缺来源——不用合成样本、不回退、不补。
@@ -41,10 +46,15 @@
 ## 3. 来源
 
 ### 小红书（Chrome 抓取）
+- 每轮依次搜美股大盘、半导体、Anthropic、加密货币各一词，搜完的组跳过。前 32 词覆盖 12 个试用词，后续继续搜完清单。不要按组重新排序。
 - 搜索页 `rednote.com/search_result`，筛选「最新」＋「一周内」，每词约 40–50 张卡片。只读卡片标题、作者、赞数、时间（无标题卡片读不到，记为 `capture_drop_detail.empty`）。
 - 点击位置随窗口大小变：每次先用 `getBoundingClientRect` 读位置，真实点击（JS `.click()` 无效）；Filter 要点两次。
 - 每词之间等 8 秒；约每 4 词存一次 checkpoint（merge）；遇滑块验证即停、存档、请用户解。**Claude 不代解验证码。**
-- 搜索词按「人的动作」挑（还能买吗、抄底、割肉、清仓、梭哈、加仓……），不按公司名泛搜；每词命中率见看板「搜索词命中率」——同一帖被几个词搜到时**每个词都算**（`found_keywords`；2026-12-04 前只算第一个词，排在后面的词被低估，如 ANT止损 显示 0%、实为 7.7%）。每天摘要只标出偏低的词；每周 `method/automation/keyword_review.py` 合 7 天判断「建议换／可换回」并记 logging，用户同意才换（见 `method/automation.md`）。小红书搜索是模糊匹配：命中率高不等于是股票帖，换词后要看原文（例：「ANT清仓」回来多是购物清仓帖）。这类词放进 `config.XHS_BAD_KEYWORDS`，抓取档里它们的列不计（`capture_drop_detail.bad_keyword`）。
+- 搜索词按「人的动作」挑（还能买吗、抄底、割肉、清仓、梭哈、加仓……），不按公司名泛搜；每词命中率见看板「搜索词命中率」——同一帖被几个词搜到时**每个词都算**（`found_keywords`）。每天摘要只标出偏低的词；每周 `method/automation/keyword_review.py` 合 7 天判断「建议加词／可换回」并记 logging，用户同意才加（原词都留；见 `method/automation.md`）。小红书搜索是模糊匹配：命中率高不等于是股票帖，换词后要看原文（例：「ANT清仓」回来多是购物清仓帖）。这类词放进 `config.XHS_BAD_KEYWORDS`，抓取档里它们的列不计（`capture_drop_detail.bad_keyword`）。
+
+### 小红书评论区（2026-12-13 用户：评论很能反映人的想法，情绪强的要看到）
+- 搜索完同一分页：每组按赞数开前 `XHS_COMMENT_NOTES`（3）篇帖（`tools/xhs_comments.js`；帖要带 `xsec_token` 才开得了，`xhs_extract.js` 从卡片链接存 `xt`），往下滚 6 次读一级评论（约 60 条）＋帖子正文；只记评论文字、赞数、时间，**不记评论人名字和属地**。
+- 开过的帖用正文补上帖子内容（卡片只有标题），帖子本身判得更准（manifest `comments.bodies_filled`）。
 
 ### 老虎社区（第三来源，HTTP，免登录；2026-12-04 用户：免费不用登录就加）
 - `collectors/tiger_collector.py`：老虎个股讨论「最新」API `community-service.laohu8.com/v1/feed/stock_latest`（symbol、pageSize 20、pageCount、startFromTime＝上页 nextStartFromTime），回 JSON，无须登录、无须浏览器。各组代码＝`config.TIGER_SECTORS`（各组 `tiger_symbols`，缺省＝symbols 去掉 ^NDX）。
@@ -55,14 +65,13 @@
 ### 股吧（Chrome 抓取，唯一路线）
 - 东方财富美股吧 `https://guba.eastmoney.com/list,<吧>.html`（第 N 页 `list,<吧>_N.html`），页内 `var article_list={...}` JSON。
 - `tools/guba_extract.js`：在股吧页装函数，同源 fetch 各吧各页（页间 4–5.5 秒），遇「身份核实」即停；经 `capture.html` 交给收档器 → `guba.json`。被拦时页面会弹东方财富登录框——**由用户自己登录或等它解除（2026-12-04 约 10 分钟自行解除），Claude 不代登录、不代填验证码**。
-- 每吧读 `GUBA_PAGES`（2）页；组可另设 `guba_pages`（ANT 6 页，用户 2026-12-04 批准）；整页都超过 7 天就提早停。PLAN 由 `tools/crawl_plan.py` 印出。
+- 按 `GUBA_BOARD_PAGES` 读 usNVDA、usAMD 各 3 页、usANT 6 页，其余读 `GUBA_PAGES`（默认 2 页）。整页都超过 7 天就提早停。只读当天正式档，独立试抓档不参与分析。
+- 本机运行记录 `guba_page3`、完整摘要和日志按吧列第 3 页窗口内个人帖数及实际新增数。新增只计进入分析且其他页没有的 ID，两个吧第 3 页重合只归给配置靠前的吧。未收齐三页记未知。
 - `collectors/guba_collector.from_capture_rows`：只留 `post_type == 0`（散户帖；1 资讯、20 专栏丢弃）、7 天内（发帖时间是北京时间，换成本机时间比较）；`collect_method` 记 `guba_chrome`。数目记 manifest `guba_stats`（seen／dropped_news／dropped_old／kept／deduped）。
 - 没抓到的吧记 `guba_missing_boards`（多半遇身份核实中途停），整组没抓到记缺来源——**不是零情绪**。看板运行资料与摘要「问题」段都写出。
-- 2026-12-04 删：HTTP 抓取、被拦时用今日较早 raw 补（用户：只要一条路）。
 
 ## 4. 分析
 
-原项目的「宝妈指数」（新手讨论热度 0–100）**2026-12-04 用户删掉**：公式、权重、区间、`history.json`、小白分（新手／专业信号词）、买卖意图、旧情绪分都已移除；项目改名 Retail Investor Motive。
 每帖只做：垃圾帖过滤（签到、领金条、广告）、情绪、态度、看法（`analyzer/rule_analyzer.py`）。
 
 ### 情绪（2026-12-04 用户：看态度＋情绪）
@@ -102,6 +111,14 @@
 - **一帖出现在多个板块时，每个板块都计入**（用户 2026-12-04 决定），看板标明「两边都算」；整体 `flow_all` 只计一次。
 - 词表为规则设定，未经回测。改词只改 `flow_keywords.json`，改完跑 `tests/test_flow.py`。
 
+### 评论区（单独算，2026-12-13）
+- 评论（`platform: xhs_comment`）用同一套规则判态度／情绪／看法，都算**本人说的话**（第一人称才算的词，如「爆仓」「抄底」，评论里也算）。
+- **不并进**帖子的三项占比：一篇热帖几十条评论会压过别的帖，回测与每周准确率也要前后可比。每组另出 `comments`
+  （`flow.aggregate_comments`：评论数、帖数、态度／情绪／看法帖数与标签、情绪最强的贪婪／恐慌评论各 3 条，按情绪强度再按赞数排），
+  整体（美股）另出 `comments_all`；看板每张卡多一块「💬 评论区」，摘要每组多一行，简讯不带。
+- 跨日去重（同一条评论只算一次）；加密货币组：原帖没提币的，它的评论也不算。准确率周检的样本也抽评论。
+- 先看几周：评论区和帖子的方向差多少、准不准，再由用户决定要不要并进主标签。
+
 ## 5. 输出与纪录
 
 - `data/raw/<时间>.jsonl`：每次运行的全部帖（先存再分析；复核用 raw）。同日重跑会再读同一份今日抓取档，不必重抓。
@@ -120,15 +137,13 @@
 
 缺来源（某板块缺小红书或股吧；老虎是附加来源）不算警报：pipeline 记 `missing_sources`，看板运行资料、摘要与简讯「问题」写出。`.env` 的 `ALERTS_ENABLED=1` 开。
 
-已删（2026-12-04）：按旧指数的 LEVEL_UP／LEVEL_DOWN／SURGE／COOLING、SOURCE_BACK、Discord／webhook 发送与 outbox、`alert_state.json` 状态；同日稍早的「只留缺来源」版本也由本节取代。
-
 ## 7. 设定与档案
 
 | 档案 | 作用 |
 |---|---|
 | `config.py` | 唯一设定：板块、股吧、搜索词、权重、门槛、时间窗口、宏观对照 |
 | `pipeline.py` | 总流程（第 2 节） |
-| `collectors/capture_collector.py` | 读当日小红书抓取档（同帖被几个词搜到时记 `found_keywords`） |
+| `collectors/capture_collector.py` | 读当日小红书抓取档（同帖被几个词搜到时记 `found_keywords`）与评论区档（`load_comments`） |
 | `collectors/guba_collector.py` | 股吧抓取行 → 帖子；缺哪些吧 |
 | `collectors/tiger_collector.py` | 老虎社区 HTTP |
 | `collectors/macro_collector.py` | 宏观收市价 |
@@ -139,9 +154,10 @@
 | `analyzer/symbols.py` | 认帖里的美股代码 |
 | `analyzer/report.py` | 看板数据的固定部分（板块清单、宏观、说明）与原声 |
 | `alerts.py` | 警报（只在本机） |
-| `tools/capture_receiver.py`、`tools/crawl_plan.py`、`tools/xhs_extract.js`、`tools/guba_extract.js` | Chrome 抓取：收档、清单、步骤 |
+| `tools/capture_receiver.py`、`tools/crawl_plan.py`、`tools/xhs_extract.js`、`tools/xhs_comments.js`、`tools/guba_extract.js` | Chrome 抓取：收档、清单、步骤 |
 | `frontend/dashboard.html`、`frontend/server.py` | 看板与本机服务器（127.0.0.1:8765，只供 `dashboard_data.json`） |
-| `method/automation.md`、`method/automation/` | 每日路线、摘要、每日搜索词与词表、每周总检 |
+| `method/automation.md`、`method/automation/` | 每日路线、摘要、每日搜索词与词表、每周总检（`weekly_db.py` 管每周资料库路径） |
+| `data/weekly review - database/` | 每周总检资料库：一周一个资料夹，`1. precision recall`、`2. vs market`；`index.md` 一周一行 |
 | `method/automation/release_public.py` | 发布到公开仓库（只在用户说时；AGENTS.md 规则 12） |
 | `logging/` | 每日问题表（格式见 `logging/README.md`） |
 

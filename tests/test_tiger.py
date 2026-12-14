@@ -44,7 +44,7 @@ class TigerTests(unittest.TestCase):
     def test_config(self):
         import config
         self.assertEqual(config.COLLECTION_ORDER, ["xiaohongshu", "guba", "tiger"])
-        self.assertEqual(config.TIGER_SECTORS["nasdaq"]["symbols"], ["SPY", "QQQ"])
+        self.assertEqual(config.TIGER_SECTORS["nasdaq"]["symbols"], ["SPY", "QQQ", "TQQQ"])
         self.assertNotIn("TIGER", config.EXPECTED_SOURCES["ant"])  # 附加来源，缺了不发警报
 
 

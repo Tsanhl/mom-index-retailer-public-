@@ -152,7 +152,7 @@ body {
 .flow-quotes h4 { font-size: 12px; margin: 10px 0 4px; color: #cbd5e1; }
 .flow-quotes .voice { font-size: 12px; }
 .note { color: #64748b; font-size: 11px; margin-bottom: 8px; line-height: 1.6; }
-/* 2026-12-04 用户：页面主题改为「散户现在的态度（今天最新）」——态度＋情绪在上 */
+/* 页面主题（2026-12-04 用户）：「散户现在的态度（今天最新）」——态度＋情绪在上 */
 .headline { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 18px 20px; margin-bottom: 20px; }
 .headline .big { font-size: 22px; font-weight: 800; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .headline .big .flow-tag, .headline .big .emo-tag { font-size: 18px; padding: 4px 14px; }
@@ -412,6 +412,7 @@ const FLOW_NAMES = { news: '新闻', crypto: '美股组里的币帖', off_topic:
 const FLAG_NAMES = { leverage: '杠杆', short_bet: '做空·方向已反转', newbie: '新手', big_money: '重仓' };
 
 function srcMark(platform) {
+  if (platform === 'xhs_comment') return 'XHS评论';
   if (platform === 'xiaohongshu' || platform === 'XHS') return 'XHS';
   if (platform === 'guba' || platform === 'GUBA') return '股吧';
   if (platform === 'tiger' || platform === 'TIGER') return '老虎';
@@ -492,6 +493,26 @@ function emoBlock(e) {
     <div class="flow-nums">贪婪 <b class="g">${g}</b> · 恐慌 <b class="x">${x}</b> · 平静 ${e.calm || 0}（个人帖 ${e.posts || 0}）<br>${share}${l48 ? '<br>' + l48 : ''}${words ? '<br>' + words : ''}</div>`;
 }
 
+// 小红书评论区（2026-12-13 用户：评论区很能反映人的想法，情绪强的要加上）：单独算，不并进帖子的三项。
+function commentQuote(q) {
+  const txt = escapeHtml(q.text || '');
+  const inner = q.url ? `<a href="${escapeHtml(q.url)}" target="_blank" rel="noopener">「${txt}」</a>` : `「${txt}」`;
+  const meta = [(q.emotion > 0 ? '+' : '') + q.emotion, (q.hits || []).length ? '情绪词 ' + escapeHtml(q.hits.join('、')) : '',
+    q.likes ? q.likes + ' 赞' : '', q.parent ? '原帖「' + escapeHtml(q.parent) + '」' : ''].filter(Boolean).join(' · ');
+  return `<div class="voice"><span class="q">${inner}</span><span class="m">${meta}</span></div>`;
+}
+
+function commentBlock(c, pub) {
+  if (!c) return '';
+  const e = c.emotion || {}, st = c.stance || {}, n = c.counts || {};
+  const qs = (title, list) => !pub && (list || []).length ? `<h4>${title}</h4>${list.map(commentQuote).join('')}` : '';
+  return `<div class="sec-label"><span>💬 评论区（${c.notes || 0} 篇热帖、${c.comments || 0} 条评论；单独算，不并进上面三项）</span></div>
+    <div class="flow-nums">态度 冲进 <b class="r">${n.rush || 0}</b> · 逃出 <b class="f">${n.flush || 0}</b>
+      ｜ 情绪 贪婪 <b class="g">${e.greed || 0}</b> · 恐慌 <b class="x">${e.fear || 0}</b>（${escapeHtml(e.label || '')}）
+      ｜ 看法 看多 ${st.bull || 0} · 看空 ${st.bear || 0}（${escapeHtml(st.label || '')}）</div>
+    <div class="flow-quotes">${qs('😀 情绪最强的评论·贪婪', c.greed_quotes)}${qs('😨 情绪最强的评论·恐慌', c.fear_quotes)}</div>`;
+}
+
 function flowBox(name, color, f, opts) {
   if (!f) return `<div class="flow-box"><div class="flow-head"><span class="name" style="color:${color}">${escapeHtml(name)}</span><span class="flow-tag none">暂无</span></div><div class="note">下次运行 pipeline.py 后显示。</div></div>`;
   const c = f.counts || {};
@@ -526,6 +547,7 @@ function flowBox(name, color, f, opts) {
       ${ex ? '<br><span style="color:#64748b">已剔除：' + escapeHtml(ex) + '</span>' : ''}</div>
     ${emoBlock(e)}
     ${stanceBlock(st)}
+    ${opts && opts.comments ? commentBlock(opts.comments, opts.pub) : ''}
     ${opts && opts.subNote ? `<div class="note" style="margin-top:6px">全组合计（含没点名币种的帖）；${opts.subNote.map(escapeHtml).join('、')} 分开算见下面的卡${opts.pub ? '' : '（原文在那里）'}。</div>` : ''}
     <div class="flow-quotes">${qs('🟢 冲进原文', f.rush_quotes)}${qs('🔴 逃出原文', f.flush_quotes)}${e ? eqs('😀 贪婪原文', e.greed_quotes) + eqs('😨 恐慌原文', e.fear_quotes) : ''}${st ? sqs('📈 看多原文', st.bull_quotes) + sqs('📉 看空原文', st.bear_quotes) : ''}${opts && opts.ask ? qs('❓ 在问能不能买', f.ask_quotes) : ''}</div>
   </div>`;
@@ -549,12 +571,12 @@ function renderFlow(data) {
   if (!latest) { el.innerHTML = header + '<div class="alerts-none">暂无数据</div>'; return; }
   const keys = Object.keys(latest.sectors || {}).filter(k => !Object.keys(SECTOR_INFO).length || SECTOR_INFO[k]);
   const boxes = [];
-  if (data.flow_all) boxes.push(flowBox('整体·美股（同帖只计一次）', '#e2e8f0', data.flow_all, { quotes: 8, crawl: data.run_manifest?.crawl_funnel }));
+  if (data.flow_all) boxes.push(flowBox('整体·美股（同帖只计一次）', '#e2e8f0', data.flow_all, { quotes: 8, crawl: data.run_manifest?.crawl_funnel, comments: data.comments_all, pub: !!data.public }));
   keys.forEach(k => {
     const s = latest.sectors[k] || {}, subs = s.subs || {}, color = SECTOR_COLORS[k] || '#e2e8f0';
     const hasSubs = Object.keys(subs).length > 0;
     // 有子项的组（加密货币）：组卡只给全组的计算，原文放到各子项卡（用户 2026-12-06）。
-    boxes.push(flowBox(SECTOR_NAMES[k] || k, color, s.flow, { quotes: hasSubs ? 0 : 6, ask: !hasSubs, subNote: hasSubs ? Object.keys(subs) : null, pub: !!data.public }));
+    boxes.push(flowBox(SECTOR_NAMES[k] || k, color, s.flow, { quotes: hasSubs ? 0 : 6, ask: !hasSubs, subNote: hasSubs ? Object.keys(subs) : null, pub: !!data.public, comments: s.comments }));
     Object.entries(subs).forEach(([sym, f]) => boxes.push(flowBox(`${SECTOR_NAMES[k] || k} · ${sym}`, color, f, { quotes: 6, ask: true })));
   });
   const ov = data.overlap;

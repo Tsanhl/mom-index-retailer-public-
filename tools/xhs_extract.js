@@ -38,7 +38,8 @@
  *   The receiver MERGES by default (adds to today's file, replaces only the keywords sent again; re-sending
  *   all rows is safe). To overwrite the day's file instead, send {replace:true}.
  *   then navigate the same tab to http://127.0.0.1:8766/capture.html (receiver: tools/capture_receiver.py)
- *   -> writes data/capture/<YYYY-MM-DD>/xhs.json. Then run pipeline.py.
+ *   -> writes data/capture/<YYYY-MM-DD>/xhs.json. Then the comment step (tools/xhs_comments.js, 2026-12-13)
+ *   in the SAME tab (it reads sessionStorage.momxhs), then guba, then run_daily.sh.
  *
  * Install the function in the tab once (sessionStorage.momfn = <the body below as a string>).
  */
@@ -49,13 +50,16 @@ return (async (S, K) => {
   const m = new Map();
   for (let i = 0; i < 4; i++) {
     for (const s of document.querySelectorAll('section.note-item')) {
-      const a = [...s.querySelectorAll('a')].map(x => new URL(x.href).pathname)
-        .find(p => /^\/(search_result|explore)\/[0-9a-f]{24}$/.test(p));
-      if (!a) continue;
+      const us = [...s.querySelectorAll('a')].map(x => new URL(x.href))
+        .filter(u => /^\/(search_result|explore)\/[0-9a-f]{24}$/.test(u.pathname));
+      if (!us.length) continue;
+      const a = us[0].pathname;
       const q = c => (s.querySelector(c)?.innerText || '').trim();
       m.set(a.slice(-24), {
         id: a.slice(-24), title: q('.title'), time: q('.time'), likes: q('.count'),
         author: q('.author .name') || q('.name'),
+        // xsec_token：评论区那步（tools/xhs_comments.js）开帖要用；pipeline 不存进帖子（2026-12-13）
+        xt: (us.find(u => u.searchParams.get('xsec_token')) || us[0]).searchParams.get('xsec_token') || '',
       });
     }
     scrollBy(0, 2200);

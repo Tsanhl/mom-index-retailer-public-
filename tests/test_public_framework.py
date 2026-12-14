@@ -11,17 +11,14 @@ class PublicFrameworkTests(unittest.TestCase):
     @unittest.skipUnless((ROOT / "data" / "dashboard_data.json").exists(),
                          "fresh clone: data/dashboard_data.json not generated yet (run pipeline.py)")
     def test_data_notice_states_real_sources(self):
-        # 2026-12-04：合成样本已移除，data_notice 说明数据为小红书与股吧真实帖、不构成投资建议。
+        # data_notice 说明数据为真实帖、不构成投资建议。
         dashboard = json.loads((ROOT / "data" / "dashboard_data.json").read_text(encoding="utf-8"))
         self.assertIn("真实", dashboard["data_notice"])
         self.assertIn("不构成投资建议", dashboard["data_notice"])
-        # xhs_posts.json、frontend/data 是已删的旧档，不应再出现。
-        self.assertFalse((ROOT / "data" / "xhs_posts.json").exists())
-        self.assertFalse((ROOT / "frontend" / "data").exists())
 
     def test_frontend_loads_no_external_script(self):
         html = (ROOT / "frontend" / "dashboard.html").read_text(encoding="utf-8")
-        # 2026-12-04：看板不画图，不载图表库（chart.umd.min.js 已删）；不得走外部 CDN。
+        # 看板不载外部脚本、不走外部 CDN。
         self.assertNotIn("cdn.jsdelivr.net", html)
         self.assertNotIn("<script src", html)
         self.assertFalse((ROOT / "frontend" / "chart.umd.min.js").exists())

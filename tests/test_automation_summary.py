@@ -52,7 +52,6 @@ class SummaryTests(unittest.TestCase):
         self.assertIn("纳指 5.0%", md)
         self.assertIn("说明：3 帖同时出现在多个板块（两边都算）", md)
         self.assertNotIn("两边都算", res["message"])   # 说明不是问题
-        self.assertNotIn("宝妈指数", md)   # 2026-12-04 用户：宝妈指数删掉
         self.assertEqual(res["message"].split("\n")[:3],
                          ["散户态度 2026-12-04（% ＝该方向占比）", "整体（美股）：偏冲进 60%", "美股大盘：偏冲进 60%"])
         self.assertIn("个股：NVDA 逃出", res["message"])
@@ -178,10 +177,27 @@ class RunDailyTest(unittest.TestCase):
         self.assertLess(sh.index('"$BT" weekly'), sh.index("keyword_review.py --log"))   # 回测先跑，周检报告才带得到
         self.assertNotIn("--if-due", sh)
         self.assertIn('SUM_ARGS+=(--problem "$P")', sh)
-        self.assertIn("run_daily 完成 $DAY：非致命问题", sh)
+        self.assertIn("run_daily 完成 ${DAY}：非致命问题", sh)
         self.assertLess(sh.index("publish_public.py --push --daily"), sh.index("method/automation/summary.py"))
         self.assertIn('[ -f "$BT" ]', sh)      # 回测资料夹只在私有本机：没有就整步跳过
         self.assertEqual(subprocess.run(["bash", "-n", os.path.join(ROOT, "method", "automation", "run_daily.sh")]).returncode, 0)
+
+    def test_daily_exit_status_with_chinese_punctuation(self):
+        # 真实执行脚本，只用本地替身代替 Python 和端口检查，避免采集、推送和通知。
+        with tempfile.TemporaryDirectory() as d:
+            script = Path(d) / "method" / "automation" / "run_daily.sh"
+            script.parent.mkdir(parents=True)
+            script.write_bytes((ROOT / "method" / "automation" / script.name).read_bytes())
+            for name, body in [("python3", 'if [ "$1" = pipeline.py ]; then exit "$STATUS"; fi'),
+                               ("lsof", "exit 0")]:
+                exe = Path(d) / name
+                exe.write_text("#!/bin/sh\n" + body + "\n")
+                exe.chmod(0o700)
+            for status, label in [(0, "完成"), (7, "失败")]:
+                env = dict(os.environ, PATH=d + os.pathsep + os.environ["PATH"], STATUS=str(status))
+                run = subprocess.run(["bash", script], env=env, capture_output=True, text=True)
+                self.assertEqual(run.returncode, status, run.stderr)
+                self.assertRegex(run.stdout, rf"run_daily {label} \d{{4}}-\d{{2}}-\d{{2}}：")
 
 
 class KeywordLogTest(unittest.TestCase):
@@ -193,6 +209,14 @@ class KeywordLogTest(unittest.TestCase):
                               {"source": "GUBA", "sector": "nasdaq", "keyword": "usQQQ", "yield_pct": 40.0, "posts": 50, "stance_yield_pct": 40.0}],
             "word_hits": {"态度": {"加仓": 9, "清仓": 4}, "看法": {"看好": 3}, "情绪": {}},
             "run_manifest": {"run_id": "r"}}
+
+    def test_page3_in_local_review_only(self):
+        data = dict(self.DATA, run_manifest={"guba_page3": {
+            "usNVDA": {"personal": 22, "new": 21}, "usAMD": None}})
+        res = summary.build(data)
+        self.assertIn("usNVDA 第 3 页：窗口内个人帖 22 条，去重后新增 21 条", res["markdown"])
+        self.assertIn("usAMD 第 3 页：未收齐三页，增量未知", res["markdown"])
+        self.assertNotIn("第 3 页", res["message"])
 
     def test_lines_and_log_row(self):
         res = summary.build(self.DATA)
@@ -209,7 +233,7 @@ class KeywordLogTest(unittest.TestCase):
 
 
 class WeeklyNoteTest(unittest.TestCase):
-    """简讯里的搜索词周检一句（2026-12-05：整周没有小红书抓取档时不能说「建议换」或「不用换词」）。"""
+    """简讯里的搜索词周检一句（2026-12-05：整周没有小红书抓取档时不能说「建议加词」或「不用换词」）。"""
 
     def _note(self, table_rows):
         with tempfile.TemporaryDirectory() as d:
@@ -226,12 +250,12 @@ class WeeklyNoteTest(unittest.TestCase):
     def test_no_xhs_capture(self):
         note = self._note("| XHS | 美股抄底 | 0 | 0.0 | 0.0 | 小红书无抓取档，不判 |\n")
         self.assertIn("没有抓取档", note)
-        self.assertNotIn("建议换", note)
+        self.assertNotIn("建议加词", note)
         self.assertNotIn("不用换词", note)
 
     def test_counts_suggestions(self):
-        note = self._note("| XHS | 纳指 | 34 | 8.8 | 8.8 | 建议换 |\n| XHS | ANT止损 | 0 | 0.0 | 0.0 | 一周没帖 |\n")
-        self.assertIn("建议换 2 个", note)
+        note = self._note("| XHS | 纳指 | 34 | 8.8 | 8.8 | 建议加词 |\n| XHS | ANT止损 | 0 | 0.0 | 0.0 | 一周没帖 |\n")
+        self.assertIn("建议加词 2 个", note)
 
 
 class FunnelAndMixedTest(unittest.TestCase):

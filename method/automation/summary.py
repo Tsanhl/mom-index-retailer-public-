@@ -27,7 +27,8 @@ DATA = os.path.join(ROOT, "data", "dashboard_data.json")
 OUT_DIR = os.path.join(HERE, "summaries")
 
 FOCUS = ["NVDA", "AMD", "ANT"]          # 用户点名的个股，排最前（BTC、ETH 列在加密货币组下面）
-SRC = {"xiaohongshu": "XHS", "XHS": "XHS", "guba": "股吧", "GUBA": "股吧", "tiger": "老虎", "TIGER": "老虎"}
+SRC = {"xiaohongshu": "XHS", "XHS": "XHS", "guba": "股吧", "GUBA": "股吧", "tiger": "老虎", "TIGER": "老虎",
+       "xhs_comment": "XHS评论"}
 FLAGS = {"leverage": "杠杆", "short_bet": "做空·方向已反转", "newbie": "新手", "big_money": "重仓"}
 EXCL = {"news": "新闻", "crypto": "美股组里的币帖", "off_topic": "没提币（模糊搜索带回来）", "education": "教程", "a_share": "只谈 A 股／港股", "promo": "推广／荐股"}
 
@@ -45,6 +46,22 @@ def _quote(q: Dict) -> str:
     text = (q.get("text") or "").replace("\n", " ").strip()
     link = f"（[原帖]({q['url']})）" if q.get("url") else ""
     return f"「{text}」— {' · '.join(m for m in meta if m)}{link}"
+
+
+def _comment_lines(c: Optional[Dict], n_each: int = 2) -> List[str]:
+    """小红书评论区（2026-12-13）：一行数字＋情绪最强的评论（贪婪、恐慌各 n_each 条）。"""
+    if not c:
+        return []
+    e, st, n = c.get("emotion") or {}, c.get("stance") or {}, c.get("counts") or {}
+    out = [f"- 评论区（{c.get('notes', 0)} 篇热帖、{c.get('comments', 0)} 条评论，单独算）：冲进 {n.get('rush', 0)}／逃出 {n.get('flush', 0)}"
+           f"；情绪 {e.get('label', '')}（贪婪 {e.get('greed', 0)}／恐慌 {e.get('fear', 0)}）"
+           f"；看法 {st.get('label', '')}（看多 {st.get('bull', 0)}／看空 {st.get('bear', 0)}）"]
+    for icon, key in (("😀", "greed_quotes"), ("😨", "fear_quotes")):
+        for q in (c.get(key) or [])[:n_each]:
+            hits = "、".join(q.get("hits") or [])
+            out.append(f"  - {icon} 「{(q.get('text') or '').strip()}」— 评论 · {q.get('likes', 0)} 赞"
+                       + (f" · 情绪词 {hits}" if hits else "") + (f" · 原帖「{q['parent']}」" if q.get("parent") else ""))
+    return out
 
 
 def _share(prefix: str, label: Optional[str], share, n: int) -> str:
@@ -235,6 +252,7 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
                  f"；贪婪 {e48.get('greed', 0)} · 恐慌 {e48.get('fear', 0)}")
     if fa and fa.get("excluded"):
         L.append("- 已剔除（不算）：" + "、".join(f"{EXCL.get(k, k)} {v}" for k, v in fa["excluded"].items()))
+    L += _comment_lines(data.get("comments_all"))
     L += ["", "原文（先新后旧）：", ""] + (_quotes(fa, 5, 2, 2) or ["- 暂无原文"])
     L.append("")
 
@@ -246,6 +264,7 @@ def build(data: Dict, extra_issues: Optional[List[str]] = None) -> Dict:
         L.append(f"- 态度：{_flow_line(s.get('flow'))}")
         L.append(f"- 情绪：{_emo_line(s.get('flow'))}")
         L.append(f"- 看法：{_stance_line(s.get('flow'))}")
+        L += _comment_lines(s.get("comments"))
         subs = s.get("subs") or {}
         if subs:   # 加密货币：组只给合计，原文按子项列（用户 2026-12-06）
             for sym, sf in subs.items():
@@ -350,6 +369,10 @@ def keyword_lines(data: Dict, names: Dict[str, str]) -> List[str]:
         avg = sum(k.get("stance_yield_pct", 0) for k in ks) / len(ks)
         out.append(f"搜索词·{names.get(sec, sec)}：{len(ks)} 个词平均 {avg:.0f}%（最高 {ks[-1]['keyword']} {ks[-1].get('stance_yield_pct')}%，"
                    f"最低 {ks[0]['keyword']} {ks[0].get('stance_yield_pct')}%）")
+    for board, stats in (data.get("run_manifest", {}).get("guba_page3") or {}).items():
+        detail = ("未收齐三页，增量未知" if stats is None else
+                  f"窗口内个人帖 {stats['personal']} 条，去重后新增 {stats['new']} 条")
+        out.append(f"股吧·{board} 第 3 页：{detail}")
     wh = data.get("word_hits") or {}
     for cat in ("态度", "看法", "情绪"):
         top = list((wh.get(cat) or {}).items())[:6]
@@ -380,15 +403,15 @@ def log_daily(res: Dict, weekly: Optional[str] = None, log_root: Optional[str] =
 
 
 def weekly_note(date: str) -> Optional[str]:
-    """今天跑了搜索词周检（run_daily 传 --weekly）就回一句（建议换几个、报告在哪）。"""
+    """今天跑了搜索词周检（run_daily 传 --weekly）就回一句（建议加词几个、报告在哪）。"""
     path = os.path.join(HERE, "keyword_reviews", f"{date}.md")
     if not os.path.exists(path):
         return None
     text = open(path, encoding="utf-8").read()
     if "| 小红书无抓取档，不判 |" in text:   # 整周没有小红书抓取档：缺来源，不是词的问题
         return f"搜索词周检：小红书最近没有抓取档，本周不判（报告 method/automation/keyword_reviews/{date}.md）"
-    n = text.count("| 建议换 |") + text.count("| 一周没帖 |")
-    return (f"搜索词周检：建议换 {n} 个，等你决定（报告 method/automation/keyword_reviews/{date}.md）" if n
+    n = text.count("| 建议加词 |") + text.count("| 一周没帖 |")
+    return (f"搜索词周检：建议加词 {n} 个，等你决定（报告 method/automation/keyword_reviews/{date}.md）" if n
             else "搜索词周检：不用换词")
 
 
@@ -410,7 +433,7 @@ def main(argv=None) -> int:
     wk = weekly_note(res["date"]) if a.weekly else None
     notes = [wk] if wk else []
     message = res["message"]
-    if wk and "建议换" in wk:   # 要用户决定的才进简讯
+    if wk and "建议加词" in wk:   # 要用户决定的才进简讯
         message += f"\n⚠️ {wk}"
     for p in a.note:
         if os.path.exists(p):

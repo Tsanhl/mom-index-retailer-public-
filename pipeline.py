@@ -23,7 +23,8 @@ from collectors.common import load_dotenv
 load_dotenv()  # 先读 .env，再 import 各 collector（它们在 import 时读金钥）
 
 from collectors.tiger_collector import collect_all as collect_tiger, LAST_STATS as TIGER_LAST_STATS
-from collectors.guba_collector import from_capture_rows as guba_from_capture, missing_boards as guba_missing_boards
+from collectors.guba_collector import (from_capture_rows as guba_from_capture,
+                                       missing_boards as guba_missing_boards, third_page_stats)
 
 from collectors.common import (
     dedupe_posts,
@@ -32,17 +33,18 @@ from collectors.common import (
     save_raw,
     save_seen,
 )
-from collectors.capture_collector import capture_path, has_capture, load_capture
+from collectors.capture_collector import capture_path, has_capture, load_capture, load_comments
 from collectors.macro_collector import update_macro
 from analyzer.rule_analyzer import (
     analyze_all,
 )
 from analyzer.report import dashboard_base, voices
 from collectors.retention import cleanup_old_data, filter_by_age
-from config import (COLLECTION_ORDER, CRYPTO_SECTORS, DATA_KEEP_DAYS, DEDUP_TTL_DAYS, EXPECTED_SOURCES, POST_MAX_AGE_DAYS,
-                    SEARCH_KEYWORDS, SECTOR_KEYS, SECTOR_NAMES, SECTORS, TIGER_SECTORS, XHS_BAD_KEYWORDS)
-from analyzer.flow import (aggregate_flow, keyword_yield, overlap as post_overlap, post_symbols, rules_version,
-                           ticker_flow, unique_results, word_hits)
+from config import (COLLECTION_ORDER, COMMENT_QUOTES, CRYPTO_SECTORS, DATA_KEEP_DAYS, DEDUP_TTL_DAYS, EXPECTED_SOURCES,
+                    POST_MAX_AGE_DAYS, SEARCH_KEYWORDS, SECTOR_KEYS, SECTOR_NAMES, SECTORS, TIGER_SECTORS,
+                    XHS_BAD_KEYWORDS)
+from analyzer.flow import (aggregate_comments, aggregate_flow, keyword_yield, overlap as post_overlap, post_symbols,
+                           rules_version, ticker_flow, unique_results, word_hits)
 import alerts
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
@@ -135,6 +137,7 @@ def _manifest_summary(manifest):
         # 小红书抓取档丢弃数（无正文、日内重复、未知板块、停用词）。
         "capture_drop_detail": manifest.get("capture_drop_detail", {}),
         "guba_stats": manifest.get("guba_stats", {}),
+        "guba_page3": manifest.get("guba_page3", {}),
         "keyword_yield": manifest.get("keyword_yield", {}),
         "overlap": manifest.get("overlap", {}),
         "crawl_funnel": manifest.get("crawl_funnel", {}),   # 2026-12-05：抓回／有效／新帖／有表态
@@ -148,6 +151,11 @@ def _flow_brief(f):
     return {**{k: f[k] for k in ("label", "rush_share", "counts", "did", "excluded", "last48h")},
             "emotion": {k: f["emotion"][k] for k in ("label", "greed", "fear", "calm", "greed_share")},
             "stance": {k: f["stance"][k] for k in ("label", "bull", "bear", "bull_share")}}
+
+
+def _comments_brief(c):
+    """评论区：运行纪录只留数字与标签。"""
+    return {k: c[k] for k in ("comments", "notes", "label", "counts", "emotion", "stance")}
 
 
 def run_macro_step(manifest, data_dir=DATA_DIR):
@@ -219,12 +227,14 @@ def run_pipeline():
         _crawled_crypto = {"xhs": 0, "guba": 0, "tiger": 0}   # 其中加密货币组的（整体只算美股：看板整体格要扣掉）
 
         # 小红书 — 第一来源：今日 Chrome 抓取档（data/capture/<日>/xhs.json）。
-        # 无抓取档 → 小红书缺来源（2026-12-04 起不再有 API 后备）。
+        # 无抓取档 → 小红书缺来源（没有 API 后备）。
         print("  [小红书 · 第一来源]")
+        comment_posts = {}   # 小红书评论区（2026-12-13）：{板块: [评论帖]}，单独算，不并进帖子
+        manifest["comments"] = {"notes": 0, "comments": 0}
         try:
-            if has_capture("xhs"):
+            if has_capture("xhs", data_dir=DATA_DIR):
                 _xhs_stats = {}
-                xhs_data = load_capture("xhs", stats=_xhs_stats)
+                xhs_data = load_capture("xhs", data_dir=DATA_DIR, stats=_xhs_stats)
                 manifest["source_modes"]["xhs"] = "chrome_capture"
                 _crawled["xhs"] = sum(len(v) for v in xhs_data.values()) + sum(
                     _xhs_stats.get(k, 0) for k in ("dropped_unknown_sector", "dropped_empty", "deduped", "dropped_bad_keyword"))
@@ -253,6 +263,27 @@ def run_pipeline():
             else:
                 xhs_data = {}
                 print("  ⚠️ 今日无小红书 Chrome 抓取档（data/capture/<日>/xhs.json），小红书缺来源")
+            # 评论区（tools/xhs_comments.js → xhs_comments.json）：开过的热帖顺便补上正文，评论另成一份。
+            # 评论档出错只记 collection_errors["xhs_comments"]，不影响小红书的帖。
+            try:
+                if has_capture("xhs_comments", data_dir=DATA_DIR):
+                    _cst = {}
+                    comment_posts, _bodies = load_comments(data_dir=DATA_DIR, stats=_cst)
+                    _filled = 0
+                    for _s, _ps in xhs_data.items():
+                        for _p in _ps:
+                            if not _p.get("content") and _bodies.get((_s, _p.get("id"))):
+                                _p["content"] = _bodies[(_s, _p["id"])]
+                                _filled += 1
+                    manifest["comments"] = {"notes": _cst["notes"], "comments": _cst["comments"],
+                                            "by_sector": _cst["by_sector"], "bodies_filled": _filled}
+                    print(f"  评论区：{_cst['notes']} 篇热帖、{_cst['comments']} 条评论（补上正文 {_filled} 帖）")
+                else:
+                    print("  今日没有评论区档（data/capture/<日>/xhs_comments.json），评论区不算")
+            except Exception as e:
+                comment_posts = {}
+                manifest["collection_errors"]["xhs_comments"] = str(e)
+                print(f"  评论区读取失败（小红书帖照算）: {e}")
             for sector, posts in xhs_data.items():
                 all_posts[sector] = all_posts.get(sector, []) + posts
         except Exception as e:
@@ -260,16 +291,16 @@ def run_pipeline():
             print(f"  小红书采集跳过: {e}")
 
         # 东方财富股吧（美股吧）— 第二来源：只用今日 Chrome 抓取档（tools/guba_extract.js →
-        # data/capture/<日>/guba.json）。2026-12-04 用户「只要一条路」：不再有 HTTP 后备、不再拿较早 raw 补；
+        # data/capture/<日>/guba.json）。2026-12-04 用户「只要一条路」：没有 HTTP 后备，也不拿较早 raw 补；
         # 没抓到的组记缺来源（MISSING_SOURCE），没抓到的吧记 guba_missing_boards（多半遇身份核实中途停）。
         if "guba" in COLLECTION_ORDER:
             print("  [东方财富股吧 · 第二来源]")
             try:
-                if has_capture("guba"):
-                    with open(capture_path("guba"), encoding="utf-8") as _gf:
+                if has_capture("guba", data_dir=DATA_DIR):
+                    with open(capture_path("guba", data_dir=DATA_DIR), encoding="utf-8") as _gf:
                         _grows = json.load(_gf).get("rows", [])
                     _gstats = {}
-                    guba_data = guba_from_capture(_grows, stats=_gstats)
+                    guba_data = guba_from_capture(_grows, now=started, stats=_gstats)
                     _crawled["guba"] = len(_grows)
                     _crawled_crypto["guba"] = sum(1 for _r in _grows if _r.get("sector") in CRYPTO_SECTORS)
                     manifest["source_modes"]["guba"] = "chrome_capture"
@@ -359,6 +390,8 @@ def run_pipeline():
                 _kept, _seen = dedupe_posts_cross_day(all_posts[_sector], _seen)
                 all_posts[_sector] = _kept
                 _filtered[_sector] = _before - len(_kept)
+            for _sector in list(comment_posts):   # 前几天算过的评论不再算
+                comment_posts[_sector], _seen = dedupe_posts_cross_day(comment_posts[_sector], _seen)
             save_seen(DATA_DIR, _seen)
             manifest["dedup_cross_day"] = {
                 "filtered_by_sector": _filtered,
@@ -374,8 +407,11 @@ def run_pipeline():
             manifest["collection_errors"]["dedup_cross_day"] = str(e)
             print(f"  跨日去重失败（继续分析，不过滤）: {e}")
 
+        if manifest["source_modes"].get("guba") == "chrome_capture" and "dedup_cross_day" not in manifest["collection_errors"]:
+            manifest["guba_page3"] = third_page_stats(_grows, all_posts, started)
+
         # 缺来源口径：看板与摘要「问题」的缺来源看去重后的帖，
-        # manifest 亦改为去重后；去重前的结果另存 missing_sources_collected 供核对。
+        # manifest 也用去重后；去重前的结果另存 missing_sources_collected 供核对。
         manifest["missing_sources_collected"] = manifest["missing_sources"]
         manifest["missing_sources"] = _missing_sources(all_posts)
         for _m in manifest["missing_sources"]:
@@ -386,6 +422,10 @@ def run_pipeline():
         stage = "analyze"
         print("🧠 第2步: 规则多维度分析")
         analysis_results = analyze_all(all_posts)
+        # 评论区：加密货币组里原帖没提币（模糊搜索带回来的美股帖）的评论不算
+        _off = {r.post_id for rs in analysis_results.values() for r in rs if r.flow_excluded == "off_topic"}
+        comment_results = {s: [r for r in rs if r.parent_id not in _off]
+                           for s, rs in (analyze_all(comment_posts) if comment_posts else {}).items()}
 
         for sector, results in analysis_results.items():
             print(f"  [{SECTOR_NAMES.get(sector, sector)}] 共分析 {len(results)} 条")
@@ -426,6 +466,10 @@ def run_pipeline():
             _fl = aggregate_flow(results, quotes=6)
             sector_views[sector] = {"flow": _fl, "voices": voices(results)}
             manifest["flow"][sector] = _flow_brief(_fl)
+            if comment_results.get(sector):
+                _cm = aggregate_comments(comment_results[sector], COMMENT_QUOTES)
+                sector_views[sector]["comments"] = _cm
+                manifest["comments"].setdefault("flow", {})[sector] = _comments_brief(_cm)
             # 子项（加密货币组的 BTC、ETH；用户 2026-12-06）：提到该代码的帖另算一份，带自己的原文。
             _subs = SECTORS.get(sector, {}).get("subsections") or []
             if _subs:
@@ -437,6 +481,13 @@ def run_pipeline():
                   f"；情绪 {_fl['emotion']['label']}（贪婪 {_fl['emotion']['greed']}／恐慌 {_fl['emotion']['fear']}）"
                   f"；看法 {_fl['stance']['label']}（看多 {_fl['stance']['bull']}／看空 {_fl['stance']['bear']}）")
         manifest["flow"]["_all"] = _flow_brief(_all_flow)
+        _us_comments = unique_results({k: v for k, v in comment_results.items() if k not in CRYPTO_SECTORS})
+        _comments_all = aggregate_comments(_us_comments, COMMENT_QUOTES) if _us_comments else None
+        if _comments_all:
+            manifest["comments"].setdefault("flow", {})["_all"] = _comments_brief(_comments_all)
+            print(f"  评论区·美股（{_comments_all['comments']} 条）：情绪 {_comments_all['emotion']['label']}"
+                  f"（贪婪 {_comments_all['emotion']['greed']}／恐慌 {_comments_all['emotion']['fear']}）"
+                  f"；看法 {_comments_all['stance']['label']}（看多 {_comments_all['stance']['bull']}／看空 {_comments_all['stance']['bear']}）")
         _named = [sym for v in SECTORS.values() for sym in v.get("symbols", []) if not sym.startswith("^")]
         _tickers = ticker_flow(analysis_results, named=_named)
         # 点名个股（回测按个股对照各自收市用）：只留数字与标签。
@@ -479,6 +530,7 @@ def run_pipeline():
         dashboard = dashboard_base(sector_views, started.strftime("%Y-%m-%d"), DATA_DIR)
         dashboard["alerts"] = fired
         dashboard["flow_all"] = _all_flow
+        dashboard["comments_all"] = _comments_all
         dashboard["ticker_flow"] = _tickers
         dashboard["keyword_yield"] = _kw_yield
         dashboard["word_hits"] = word_hits(analysis_results)   # 每日 logging 用；公开版不带（publish_public）

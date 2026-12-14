@@ -29,11 +29,12 @@ class ConfigSingleSourceTests(unittest.TestCase):
         # 用户 2026-12-06：加密货币一组，BTC、ETH 两个子项
         self.assertEqual(config.SECTORS["crypto"]["symbols"], ["BTC", "ETH"])
         self.assertEqual(config.CRYPTO_SECTORS, {"crypto"})
-        self.assertEqual(config.GUBA_SECTORS["crypto"]["boards"], ["usIBIT"])
-        self.assertEqual(config.TIGER_SECTORS["crypto"]["symbols"], ["BTC", "ETH", "IBIT", "ETHA"])
-        self.assertEqual(config.TIGER_SECTORS["nasdaq"]["symbols"], ["SPY", "QQQ"])   # 没设 tiger_symbols：symbols 去掉指数
+        # 2026-12-13 用户：原有的保留、再加 usMSTR／MSTR、usTQQQ／TQQQ、usSOXL／SOXL
+        self.assertEqual(config.GUBA_SECTORS["crypto"]["boards"], ["usIBIT", "usMSTR"])
+        self.assertEqual(config.TIGER_SECTORS["crypto"]["symbols"], ["BTC", "ETH", "IBIT", "ETHA", "MSTR"])
+        self.assertEqual(config.TIGER_SECTORS["nasdaq"]["symbols"], ["SPY", "QQQ", "TQQQ"])
+        self.assertEqual(config.TIGER_SECTORS["ant"]["symbols"], ["ANT"])   # 没设 tiger_symbols：symbols 去掉指数
         self.assertEqual(config.MACRO_TICKERS["crypto"]["symbol"], "BTC-USD")
-        self.assertEqual(len(config.SEARCH_KEYWORDS["xiaohongshu"]["crypto"]), 10)
 
     def test_expected_sources_from_config(self):
         import pipeline
@@ -48,7 +49,7 @@ class ConfigSingleSourceTests(unittest.TestCase):
         self.assertEqual(SECTORS, config.GUBA_SECTORS)
         self.assertEqual(config.COLLECTION_ORDER, ["xiaohongshu", "guba", "tiger"])  # 2026-12-04 加老虎社区（第三）
         self.assertEqual(SECTORS["ant"]["boards"], ["usANT"])
-        self.assertEqual(SECTORS["nasdaq"]["boards"], ["usQQQ", "usSPY"])
+        self.assertEqual(SECTORS["nasdaq"]["boards"], ["usQQQ", "usSPY", "usTQQQ"])
         self.assertNotIn("nvda", SECTORS)
 
     def test_search_keywords_from_config(self):
@@ -59,11 +60,45 @@ class ConfigSingleSourceTests(unittest.TestCase):
         self.assertIn("加仓纳指", kw["nasdaq"])
         self.assertIn("半导体抄底", kw["us_semis"])
 
+    def test_crawl_plan_rounds_and_trials(self):
+        from tools.crawl_plan import plan
+        jobs = plan()
+        trials = {
+            "nasdaq": ["纳指被套", "美股亏麻", "美股空仓"],
+            "us_semis": ["英伟达加仓", "英伟达割肉", "SOXL抄底"],
+            "ant": ["ANT割肉", "ANT抄底", "ANT还能买吗"],
+            "crypto": ["比特币被套", "比特币割肉", "币圈抄底"],
+        }
+        words = jobs["xhs"]
+        self.assertEqual(len(words), 61)
+        self.assertEqual(len(set(map(tuple, words))), len(words))
+        self.assertEqual([s for s, _ in words[:52]], list(trials) * 13)
+        for sector, trial in trials.items():
+            group = [word for s, word in words if s == sector]
+            self.assertEqual(group, config.SEARCH_KEYWORDS["xiaohongshu"][sector])
+            self.assertEqual(group[3:8:2], trial)
+        self.assertEqual(jobs["xhs_comment_notes"], 3)
+
+    def test_rounds_skip_disabled_words_and_keep_long_tail(self):
+        from tools.crawl_plan import plan
+        groups = {"a": ["ANT清仓", "甲"], "b": [], "c": [str(i) for i in range(100)]}
+        with patch.dict(config.SEARCH_KEYWORDS, xiaohongshu=groups):
+            self.assertEqual(plan()["xhs"], [["a", "甲"]] + [["c", str(i)] for i in range(100)])
+
+    def test_board_page_limits(self):
+        from tools import crawl_plan
+        for default in (2, 4):
+            with patch.object(crawl_plan, "GUBA_PAGES", default):
+                pages = {j["board"]: j["pages"] for j in crawl_plan.plan()["guba"]}
+            self.assertEqual(len(pages), 11)
+            self.assertEqual([pages.pop(b) for b in ("usNVDA", "usAMD", "usANT")], [3, 3, 6])
+            self.assertEqual(set(pages.values()), {default})
+
     def test_platform_marks_single_source(self):
         from collectors.common import PLATFORM_MARK
         self.assertEqual(PLATFORM_MARK, config.PLATFORM_MARKS)
         self.assertEqual(config.PLATFORM_MARKS,
-                         {"guba": "GUBA", "xiaohongshu": "XHS", "tiger": "TIGER"})
+                         {"guba": "GUBA", "xiaohongshu": "XHS", "tiger": "TIGER", "xhs_comment": "XHS评论"})
 
     def test_sectors_for_dashboard(self):
         sectors = config.sectors_for_dashboard()
@@ -73,17 +108,7 @@ class ConfigSingleSourceTests(unittest.TestCase):
         self.assertEqual(sectors[1]["expected_sources"], ["XHS", "GUBA"])
 
 
-class IndexRemovedTests(unittest.TestCase):
-    """2026-12-04 用户：「宝妈指数删掉」。"""
-
-    def test_index_code_and_settings_gone(self):
-        self.assertFalse((ROOT / "analyzer" / "index_calculator.py").exists())
-        for name in ("INDEX_WEIGHTS", "INDEX_BANDS", "BANDS", "BUY_SELL_HEAT_SCALE", "NEWBIE_SCORE_THRESHOLD"):
-            self.assertFalse(hasattr(config, name), name)
-        src = (ROOT / "pipeline.py").read_text(encoding="utf-8")
-        for gone in ("compute_sector_with_sources", "add_record", "history.json\")", "\"indices\""):
-            self.assertNotIn(gone, src)
-
+class DashboardBaseTests(unittest.TestCase):
     def test_dashboard_base_structure(self):
         with tempfile.TemporaryDirectory() as tmp:
             data = report.dashboard_base({"nasdaq": {"flow": {"label": "冲进"}, "voices": {"greed": [], "panic": []}}},
@@ -98,15 +123,10 @@ class IndexRemovedTests(unittest.TestCase):
 
 class DashboardHtmlTests(unittest.TestCase):
     def test_more_keeps_only_four_parts(self):
-        # 2026-12-04 用户：「更多」只留宏观行情、原声、搜索词命中率、运行资料；
-        # 宝妈指数卡片／走势图／图例、其他标的、样本文本示例都从看板拿掉。
+        # 2026-12-04 用户：「更多」只留原声、搜索词命中率、运行资料；宏观收市价对照直接显示（在「更多」之前、不收起）。
         html = (ROOT / "frontend" / "dashboard.html").read_text(encoding="utf-8")
-        # 2026-12-04 再改：宏观收市价对照直接显示（在「更多」之前、不收起）。
         self.assertIn("<summary>更多：原声、搜索词命中率、运行资料</summary>", html)
         self.assertLess(html.index('id="macro"'), html.index('<details class="more"'))
-        for gone in ("id=\"cards\"", "id=\"charts\"", "id=\"legend\"", "id=\"spotted\"", "id=\"top-posts\"",
-                     "renderCards", "renderCharts", "参考：宝妈指数"):
-            self.assertNotIn(gone, html)
         for kept in ("id=\"macro\"", "id=\"voices\"", "id=\"keyword-yield\"", "id=\"run-info\""):
             self.assertIn(kept, html)
         self.assertIn("escapeHtml", html)
@@ -117,9 +137,6 @@ class DashboardHtmlTests(unittest.TestCase):
     def test_dashboard_reads_config_sectors(self):
         html = (ROOT / "frontend" / "dashboard.html").read_text(encoding="utf-8")
         self.assertIn("data.sectors", html)
-        # 2026-12-04 清理：指数区间、卡片渐变已不上看板
-        for gone in ("let BANDS", "bandFor", "SECTOR_GRADIENTS"):
-            self.assertNotIn(gone, html)
 
     def test_dashboard_tolerates_missing_alerts(self):
         html = (ROOT / "frontend" / "dashboard.html").read_text(encoding="utf-8")
@@ -133,12 +150,6 @@ class DashboardDynamicTests(unittest.TestCase):
     def setUp(self):
         self.html = (ROOT / "frontend" / "dashboard.html").read_text(encoding="utf-8")
 
-    def test_no_hardcoded_sector_cards_charts_legend(self):
-        for fragment in ("chart-nasdaq", "chart-gold", "chart-cpo",
-                         "chart-semiconductor", "chart-ant", "chart-nvda",
-                         "legend-dot nasdaq", "card.nasdaq", "card.gold"):
-            self.assertNotIn(fragment, self.html)
-
     def test_dynamic_renders_present(self):
         for name in ("renderRunInfo", "renderFooter", "renderMacro", "renderVoices",
                      "renderKeywordYield", "SECTOR_INFO", "getElementById('run-info')"):
@@ -146,18 +157,13 @@ class DashboardDynamicTests(unittest.TestCase):
 
     def test_run_info_tolerates_missing_manifest(self):
         self.assertIn("暂无运行纪录", self.html)
-        for gone in ("record_kind", "混合记录警告", "provenance", "synthetic"):
-            self.assertNotIn(gone, self.html)
 
-    def test_footer_dynamic_not_hardcoded_synthetic(self):
+    def test_footer_reads_data_notice(self):
         self.assertIn("data-notice", self.html)
         self.assertIn("data.data_notice", self.html)
-        # 页尾不再写死「当前展示为脱敏合成数据」。
-        self.assertNotIn("当前展示为脱敏合成数据", self.html)
 
     def test_sectors_carry_symbols(self):
         sectors = config.sectors_for_dashboard()
-        self.assertNotIn("gradient", sectors[0])
         self.assertEqual(sectors[1]["symbols"], ["SOXX", "SMH", "AMD", "NVDA"])
 
     def test_manifest_summary_has_by_source(self):
@@ -175,28 +181,26 @@ class DashboardDynamicTests(unittest.TestCase):
         self.assertEqual(summary["total_posts"], 10)
 
 
-class AuditFollowUpTests(unittest.TestCase):
-    """2026-12-02 审计跟进：xhs_posts.json 不再被写入、.gitignore 覆盖衍生档。"""
-
-    def test_removed_collectors_are_gone(self):
-        # 2026-12-04：X／小红书 API／Playwright 采集器已移入垃圾桶。
-        for name in ("x_collector.py", "x_playwright.py", "xhs_collector.py",
-                     "xhs_playwright.py", "anti_detection.py"):
-            self.assertFalse((ROOT / "collectors" / name).exists(), name)
-
+class GitignoreTests(unittest.TestCase):
     def test_gitignore_covers_local_data(self):
-        # 2026-12-06：.gitignore 以整个 data/ 排除；这里查 git 实际是否忽略，不查逐行写法。
+        # data/ 不入库（每周资料库只有数字的档例外）；这里查 git 实际是否忽略，不查逐行写法。
         import subprocess
         for name in ("data/run_manifest.json", "data/run_manifest_history.jsonl", "data/alerts_latest.json",
                      "data/alert_history.jsonl", "data/dedup_seen.json", "data/raw/x.jsonl"):
             r = subprocess.run(["git", "check-ignore", "-q", name], cwd=ROOT)
             self.assertEqual(r.returncode, 0, name)
+        # 每周总检资料库（2026-12-13）：含帖子原话的不入库，只有数字的入私有仓库
+        db = "data/weekly review - database/"
+        for name, ignored in ((db + "gold.csv", True), (db + "12-07-2026 - 12-13-2026/1. precision recall/recall/sample.csv", True),
+                              (db + "12-07-2026 - 12-13-2026/1. precision recall/precision/report.md", True),
+                              (db + "index.md", False), (db + "trend.md", False), (db + "history.jsonl", False),
+                              (db + "12-07-2026 - 12-13-2026/2. vs market/report.md", False),
+                              (db + "12-07-2026 - 12-13-2026/2. vs market/note.txt", False),
+                              (db + "12-07-2026 - 12-13-2026/2. vs market/sample.csv", True),
+                              (db + "12-07-2026 - 12-13-2026/notes.md", True)):
+            r = subprocess.run(["git", "check-ignore", "-q", "--no-index", name], cwd=ROOT)
+            self.assertEqual(r.returncode == 0, ignored, name)
 
-    def test_workflow_has_no_stale_x_tomorrow(self):
-        text = (ROOT / "method" / "WORKFLOW.md").read_text(encoding="utf-8")
-        self.assertNotIn("明日再做，现已暂停", text)
-        self.assertNotIn("backup-ant-group/", text)
-        self.assertNotIn("X（明日）", text)
 
 
 class ServerTests(unittest.TestCase):

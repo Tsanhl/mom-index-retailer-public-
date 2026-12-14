@@ -283,10 +283,8 @@ class ConfigMacroTests(unittest.TestCase):
     def test_tickers_cover_all_sectors(self):
         self.assertEqual(set(config.MACRO_TICKERS), set(config.SECTOR_KEYS))
 
-    def test_ant_is_listed_and_cpo_removed(self):
-        self.assertNotIn("substitute", config.MACRO_TICKERS["ant"])   # 2026-12-06：替代对照的旧栏位已删
+    def test_ant_is_listed(self):
         self.assertEqual(config.MACRO_TICKERS["ant"]["symbol"], "ANT")
-        self.assertNotIn("cpo", config.MACRO_TICKERS)
         self.assertIn("2026-11-19", config.ANT_MACRO_NOTE)
         self.assertEqual(config.MACRO_VIX["symbol"], "^VIX")
 

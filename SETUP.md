@@ -28,6 +28,8 @@ python3 -m unittest discover -s tests      # 全部应通过（不连网）
 - `cp .env.example .env`：改时间窗口、页数、警报开关（不填就用 `config.py` 的默认值）。
 - 简讯发到哪：`~/.config/retail-investor-motive/notify.json`（默认在 Claude 对话里显示＋Mac 通知；要 Discord／Slack／邮件见 `method/automation.md` 第 3 节，链接和密码自己填）。
 
+运行 `python3 tools/crawl_plan.py` 检查采集清单。默认小红书 61 词，四组轮流搜索，评论区每组前 3 篇。股吧 NVDA、AMD 各 3 页，ANT 6 页，其他吧使用 `GUBA_PAGES`（默认 2 页）。
+
 ## 3. 先手动跑一次
 
 在 Claude 桌面 app 打开这个资料夹，对 Claude 说：
@@ -42,7 +44,7 @@ Claude 会：启动收档器 → 在你的 Chrome 抓小红书、股吧 → `bas
 先照 `method/automation.md` 第 4 节「第一次排程前」把权限给好（排程时没人按「允许」）：手动跑第 3 节时，Bash 与
 Chrome 网站（rednote.com、guba.eastmoney.com、127.0.0.1:8766）的权限都选「总是允许」，并确认小红书保持登录。
 然后对 Claude 说「**每天 HH:MM 跑**」（例如 06:30），它会照第 4 节建一个 Claude 桌面排程任务：到点自动抓取 → 分析、更新看板
-→ 记 log（程序出错当场修）→ 每周搜索词周检 → 发简讯。
+→ 生成完整摘要、简讯并记日志。满 7 天的运行还会抽样，代理标注并评分后在对话补充周检对比。输出位置和复核计划见 [README](README.md#结果和下一步)。
 - 建议北京时间早上 6 点以后（美股收市后，收市价对照才是当天的）。
 - 到时间 Mac 要开着、Claude 桌面 app 和 Chrome 要开着且已登录小红书；睡眠时不会跑，app 下次打开会补跑。
 - 改时间只改排程，不改程序。
@@ -66,4 +68,4 @@ Chrome 网站（rednote.com、guba.eastmoney.com、127.0.0.1:8766）的权限都
 - 密钥只放本机 `.env`；不要提交 `data/`、`.env`、Cookie、含个人信息的截图或日志。
 - 改门槛、词表、搜索词前先看 `method/AGENTS.md` 的规则；每个问题、每次改动记 `logging/<日期>/log.md`。
 
-本项目只作研究与学习，规则未经回测，不构成投资建议。
+本项目只作研究与学习，回测仍在积累样本，不构成投资建议。

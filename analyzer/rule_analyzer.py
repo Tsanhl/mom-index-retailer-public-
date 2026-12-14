@@ -51,7 +51,7 @@ EMOTION_SKIP_PATTERNS = [_re.compile(x) for x in _KEYWORDS.get("EMOTION_SKIP_PAT
 import re as _re
 
 from analyzer.flow import _finditer, _negated, age_hours, classify_flow, classify_stance  # noqa: E402
-from config import CRYPTO_SECTORS  # noqa: E402
+from config import CRYPTO_SECTORS, NEED_COIN_SOURCES  # noqa: E402
 
 _ASCII_LETTER = _re.compile(r"[A-Za-z]")
 _PATTERN_CACHE: Dict[str, object] = {}
@@ -123,6 +123,9 @@ class AnalysisResult:
     source_mark: str = ""
     published_at: str = ""
     age_hours: Optional[float] = None
+    # 小红书评论（2026-12-13）：原帖标题与 id
+    parent: str = ""
+    parent_id: str = ""
     flow: str = "none"            # rush / flush / ask / mixed / none
     flow_stage: str = ""          # did / want / ask
     flow_strength: int = 0
@@ -149,8 +152,10 @@ def analyze_post(post: Dict, sector: str) -> AnalysisResult:
         "打卡",
         "广告",
     ]
+    # 「定投打卡」是定投的人在记账，不是签到灌水（2026-12-13 准确率周检：一周的定投打卡帖都被当垃圾帖）
+    _spam_text = full_text.replace("定投打卡", "")
     for spam in SPAM_PATTERNS:
-        if spam in full_text:
+        if spam in _spam_text:
             result = AnalysisResult(
                 post_id=post.get("id", ""),
                 title=title[:80],
@@ -173,10 +178,11 @@ def analyze_post(post: Dict, sector: str) -> AnalysisResult:
     result.emotion, result.greed_hits, result.fear_hits = emotion_score(full_text)
     # 冲进／逃出：「想进场」跟随冲进分类——有否定（还好没抄底）、新闻／教学帖、美股组里的纯币帖不算。
     result.entry_hits = [w for w in ENTRY_KEYWORDS if _kw_in(w, full_text)]
-    # 加密货币组：币帖照算；小红书帖还要真的提到币（股吧、老虎按吧／代码页抓，本来就是该币的帖）。
+    # 加密货币组：币帖照算；小红书帖、MSTR 这类代理股的吧／页还要真的提到币（IBIT 吧、币页本来就是该币的帖）。
     _crypto = sector in CRYPTO_SECTORS
     _flow = classify_flow(full_text, platform=post.get("platform", ""), crypto_ok=_crypto,
-                          need_crypto=_crypto and post.get("platform") == "xiaohongshu")
+                          need_crypto=_crypto and (post.get("platform") == "xiaohongshu"
+                                                   or post.get("keyword") in NEED_COIN_SOURCES))
     result.flow = _flow["flow"]
     result.flow_stage = _flow["stage"]
     result.flow_strength = _flow["strength"]
@@ -205,6 +211,8 @@ def _post_meta(post: Dict, full_text: str) -> Dict:
         "author": post.get("author") or "",
         "url": post.get("url") or "",
         "keyword": post.get("keyword") or "",
+        "parent": post.get("parent") or "",
+        "parent_id": post.get("parent_id") or "",
         "found_keywords": list(post.get("found_keywords") or []),
         "source_mark": post.get("source_mark") or "",
         "published_at": post.get("published_at") or "",

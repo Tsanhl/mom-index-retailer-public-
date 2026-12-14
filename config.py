@@ -8,7 +8,7 @@ Retail Investor Motive（散户动向）— 集中设定档
   pipeline 生成的 dashboard_data.json（见 analyzer/report.py 的
   "sectors" 栏位），由 Python 序列化，YAML 并无优势。
 - 环境变数覆盖已是 Python 逻辑（门槛、页数、开关），放进 config.py
-  可一次读取、一次覆盖，各模组只读 config，不再各自读环境变数。
+  可一次读取、一次覆盖，各模组只读 config。
 
 使用规则：
 - 板块、名称、颜色、预期来源、股吧代码、搜寻关键词、时间窗口、
@@ -46,14 +46,18 @@ SECTORS: Dict[str, Dict] = {
         "symbols": ["SPY", "QQQ", "^NDX"],
         "color": "#06b6d4",
         "expected_sources": ["XHS", "GUBA"],
-        "guba_boards": ["usQQQ", "usSPY"],
+        # 2026-12-13 用户：原有的保留、再加——usTQQQ（7 天 8 帖个人帖）；老虎加 TQQQ（7 天 5 帖）。
+        "guba_boards": ["usQQQ", "usSPY", "usTQQQ"],
+        "tiger_symbols": ["SPY", "QQQ", "TQQQ"],
     },
     "us_semis": {
         "name": "美股半导体",
         "symbols": ["SOXX", "SMH", "AMD", "NVDA"],
         "color": "#34d399",
         "expected_sources": ["XHS", "GUBA"],
-        "guba_boards": ["usNVDA", "usAMD", "usSOXX", "usSMH"],
+        # 2026-12-13 用户：原有的保留、再加——usSOXL（第一页 7 天 78 帖个人帖，最活跃）；老虎加 SOXL（7 天 13 帖）。
+        "guba_boards": ["usNVDA", "usAMD", "usSOXX", "usSMH", "usSOXL"],
+        "tiger_symbols": ["SOXX", "SMH", "AMD", "NVDA", "SOXL"],
     },
     "ant": {
         "name": "Anthropic",
@@ -61,8 +65,6 @@ SECTORS: Dict[str, Dict] = {
         "color": "#f472b6",
         "expected_sources": ["XHS", "GUBA"],
         "guba_boards": ["usANT"],
-        # ANT 帖少，usANT 翻 6 页（用户 2026-12-04 批准；超过 7 天的页提早停）。其他组用 GUBA_PAGES。
-        "guba_pages": 6,
     },
     "crypto": {
         "name": "加密货币",
@@ -74,9 +76,12 @@ SECTORS: Dict[str, Dict] = {
         "expected_sources": ["XHS", "GUBA"],
         # 东财没有币本身的吧：比特币现货 ETF（IBIT）吧最活跃（7 天约 60 帖，帖算 BTC）；期货 ETF（BITO）7 天 5 帖、
         # 以太坊 ETF 吧（ETHA、ETH）7 天几乎没帖，都不抓（2026-12-06 实测）。
-        "guba_boards": ["usIBIT"],
-        # 老虎社区：BTC、ETH 页（灰度迷你信托）＋ IBIT、ETHA 现货 ETF；ETF 的帖分别算 BTC、ETH。
-        "tiger_symbols": ["BTC", "ETH", "IBIT", "ETHA"],
+        # 2026-12-13 用户：再加 usMSTR（微策略，比特币代理股；7 天 12 帖个人帖）。帖要提到币才进 BTC／ETH 子项。
+        "guba_boards": ["usIBIT", "usMSTR"],
+        # 老虎社区：BTC、ETH 页（灰度迷你信托）＋ IBIT、ETHA 现货 ETF；ETF 的帖分别算 BTC、ETH。2026-12-13 加 MSTR（7 天 9 帖）。
+        "tiger_symbols": ["BTC", "ETH", "IBIT", "ETHA", "MSTR"],
+        # 这些吧／页是币的代理股（MSTR 的帖多在讲公司股票）：帖要真的提到币才算，跟小红书一样（2026-12-13）。
+        "need_coin": ["usMSTR", "MSTR"],
     },
 }
 
@@ -93,7 +98,7 @@ EXPECTED_SOURCES: Dict[str, set] = {
 
 # 股吧板块表（collectors/guba_collector.py 的 SECTORS 的唯一来源）。
 GUBA_SECTORS: Dict[str, Dict] = {
-    k: {"name": v["name"], "boards": list(v["guba_boards"]), "pages": v.get("guba_pages")}
+    k: {"name": v["name"], "boards": list(v["guba_boards"])}
     for k, v in SECTORS.items()
     if v.get("guba_boards")
 }
@@ -107,43 +112,31 @@ TIGER_SECTORS: Dict[str, Dict] = {
 
 # 加密货币组（asset="crypto"）：这些组里提到币的帖照算；其他组的纯币帖不计（analyzer/flow.classify_flow）。
 CRYPTO_SECTORS = {k for k, v in SECTORS.items() if v.get("asset") == "crypto"}
+# 加密货币组里帖要提到币才算的吧／页（小红书一律要；股吧、老虎只有这些）。
+NEED_COIN_SOURCES = {b for v in SECTORS.values() for b in v.get("need_coin", [])}
 
 # ------------------------------------------------------------------
-# 小红书搜寻词（只有小红书用关键词；股吧按代码分吧，不用关键词）。
-# 2026-12-04 改版（用户批准）：目标是找「散户个人买卖帖」，判断冲进还是逃出。
-#   - 核心词：代码／名称与「还能买吗」类问句，保留覆盖面。
-#   - 动作词（新增）：加仓、清仓、割肉、亏了、抄底、买了——直接搜到「已经做了」的人。
-#   - 杠杆产品（新增）：TQQQ、SOXL——用杠杆的人是最急的冲进。
-#   - 移除：「半导体ETF」（多为 A 股 ETF 帖）、「Anthropic上市」（多为新闻）、「SPY」（多为 ETF 介绍）。
-# 每次运行 pipeline 按关键词计「命中率」（manifest["keyword_yield"]，看板显示）：
-# 连续低命中的词，向用户建议替换，批准后才改这里。
+# 小红书搜索词按组内优先级排列。tools/crawl_plan.py 每轮从各组各取一个词。
+# 前三轮优先覆盖高命中词与不同方向，试用词放在各组第 4、6、8 位。
+# 每日记录 keyword_yield，每周按含看法命中率复核。只加不删，改词须用户同意。
 # ------------------------------------------------------------------
 SEARCH_KEYWORDS: Dict[str, Dict[str, List[str]]] = {
-    # 2026-12-04 第二次（用户：keywords issues all fix it）：早上命中率 0% 的泛词
-    # （美股大跌、QQQ、标普500、英伟达、美股芯片、Anthropic股票、SOXX、SMH）换成「代码＋动作」。
     "xiaohongshu": {
-        # 2026-12-04 第二次换词（用户：命中率低的词「fix」）：换掉命中率 <10% 的 15 个词。
-        # 规律：「动作词＋大范围市场词」命中最高（加仓纳指 29%、美股抄底 27%、美股清仓 25%、半导体抄底 24%）；
-        # 「代码＋动作」「还能买吗」偏低。ANT加仓（9.1%）是 Anthropic 组最好的，保留。
-        # 2026-12-04 第一次搜索词周检（用户：可以换）：纳指（8.8%）换回美股亏了（本周 14.7%）。
-        "nasdaq": ["美股抄底", "美股亏了", "加仓纳指", "美股清仓", "美股割肉",
-                   "美股加仓", "纳指抄底", "美股减仓", "美股梭哈", "美股止损"],
-        "us_semis": ["英伟达还能买吗", "抄底英伟达", "AMD加仓", "半导体抄底", "SOXL",
-                     "英伟达清仓", "买入英伟达", "AMD抄底", "半导体加仓"],
-        # 2026-12-04 第三次（用户：ANT 抓不到？试试是不是词的问题；多抓帖 yes）：实测 8 个新词＋补动作词后，
-        # 按「态度＋看法」命中率取前 10（ANT持仓 21%、ANT股票 21%、ANT收益 21%、ANT美股 17%…）；
-        # 换掉 <10% 的 ANT抄底、Anthropic加仓、Anthropic抄底。Claude股票（0%）、A社股票（3%）不用。
-        # 2026-12-04 第一次搜索词周检（用户：可以换）：删 ANT止损（7.7%）；停用的 ANT 词没有 ≥10% 的，先 9 个词。
-        "ant": ["ANT持仓", "ANT股票", "ANT收益", "ANT美股", "Anthropic割肉",
-                "Anthropic股价", "ANT加仓", "做空ANT", "买ANT"],
-        # 2026-12-06 试抓 16 个候选词，按「态度＋看法」命中率取前 10（比特币清仓 15%、以太坊加仓 14%、买以太坊 13%…
-        # 买比特币 7%）；不用：比特币割肉 6%、币圈抄底 6%、币圈亏了 6%、BTC抄底 2%、加密货币抄底 2%、比特币抄底 0%。
-        # 以太坊词搜回来多是比特币或大盘帖（本周小红书以太坊讨论少）。同日再试 8 个以太坊词（用户批准），
-        # 每词约 50 帖里提到以太坊的：以太坊 6、以太坊定投／ETH爆仓／ETH加仓／以太坊行情 各 2、以太坊被套 1；
-        # 以太坊亏了（0）换成以太坊。不用：ETH（多是苏黎世联邦理工 ETH Zurich）、姨太（多是影视剧）；
-        # 股吧以太坊 ETF 吧（usETHA）近 7 天只有 1 帖，不加。
-        "crypto": ["比特币清仓", "以太坊加仓", "买以太坊", "比特币加仓", "以太坊",
-                   "以太坊清仓", "比特币亏了", "ETH抄底", "以太坊抄底", "买比特币"],
+        "nasdaq": ["加仓纳指", "美股清仓", "美股加仓",
+                   "纳指被套", "美股抄底", "美股亏麻", "纳指抄底", "美股空仓",
+                   "美股割肉", "美股减仓", "美股止损", "美股梭哈", "美股亏了"],
+        "us_semis": ["抄底英伟达", "英伟达被套", "半导体加仓",
+                     "英伟达加仓", "SOXL", "英伟达割肉", "英伟达还能买吗", "SOXL抄底",
+                     "买入英伟达", "半导体抄底", "AMD加仓", "AMD抄底", "英伟达清仓",
+                     "AMD还能买吗", "AMD被套"],
+        "ant": ["ANT被套", "买ANT", "ANT止盈",
+                "ANT割肉", "ANT收益", "ANT抄底", "ANT股票", "ANT还能买吗",
+                "ANT持仓", "ANT美股", "Anthropic割肉", "Anthropic股价",
+                "ANT加仓", "做空ANT", "Anthropic还能买吗", "ANT亏了"],
+        "crypto": ["比特币清仓", "以太坊加仓", "买比特币",
+                   "比特币被套", "大饼抄底", "比特币割肉", "以太坊清仓", "币圈抄底",
+                   "买以太坊", "比特币加仓", "以太坊", "比特币亏了", "ETH抄底",
+                   "以太坊抄底", "大饼被套", "币圈亏麻", "合约爆仓"],
     },
 }
 
@@ -151,21 +144,29 @@ SEARCH_KEYWORDS: Dict[str, Dict[str, List[str]]] = {
 # ANT清仓（2026-12-04）：小红书模糊搜索回来多是购物「清仓」帖（清仓福袋、清仓款半裙），不是股票帖。
 XHS_BAD_KEYWORDS = {"ANT清仓": "回来多是购物清仓帖，不是股票帖"}
 
+# 小红书评论区（用户 2026-12-13：评论区很能反映人的想法，情绪强的要加上）：
+# 搜索完，每组按赞数开前 XHS_COMMENT_NOTES 篇帖读一级评论（tools/xhs_comments.js）。
+# 评论单独算一份「评论区」（态度／情绪／看法帖数＋情绪最强的原话），不并进帖子的三项判断——
+# 一篇热帖几十条评论，并进去会压过别的帖；先单独看几周，准确率周检也会抽评论，再决定要不要并。
+XHS_COMMENT_NOTES = 3
+COMMENT_QUOTES = 3          # 每组评论区贪婪端、恐慌端各列几条原话
+
 # ------------------------------------------------------------------
 # 采集上限
 # ------------------------------------------------------------------
-GUBA_PAGES = _int_env("GUBA_PAGES", 2)          # 每个美股吧抓几页（tools/guba_extract.js 的 PLAN 用；组可另设 guba_pages）
+GUBA_PAGES = _int_env("GUBA_PAGES", 2)  # 未单独指定的吧使用此页数。
+GUBA_BOARD_PAGES = {"usNVDA": 3, "usAMD": 3, "usANT": 6}
 # 时间窗口：三个来源共用一个值（2026-12-04 用户确认 7 天；说明见下方「时间窗口」段）。
 POST_MAX_AGE_DAYS = _int_env("POST_MAX_AGE_DAYS", 7)
 # 老虎社区（2026-12-04 用户：免费、不用登录就加，排在小红书、股吧之后）。各组代码＝SECTORS 的 symbols（去掉 ^NDX）。
 TIGER_MAX_PAGES = _int_env("TIGER_MAX_PAGES", 10)   # 每个代码最多翻几页（每页约 8–20 帖）
 
-# 执行顺序（2026-12-04 用户）：小红书第一、股吧第二。X 已移除。
+# 执行顺序（2026-12-04 用户）：小红书第一、股吧第二。
 COLLECTION_ORDER = ["xiaohongshu", "guba", "tiger"]  # 2026-12-04：老虎社区第三（免登录）；富途要登录、长桥 403，不用
 
 # 平台代码 → 分来源标记（唯一来源；collectors/common.py 与
 # pipeline.py 曾各写一份，现只留此处）。
-PLATFORM_MARKS = {"xiaohongshu": "XHS", "guba": "GUBA", "tiger": "TIGER"}
+PLATFORM_MARKS = {"xiaohongshu": "XHS", "guba": "GUBA", "tiger": "TIGER", "xhs_comment": "XHS评论"}
 
 
 # ------------------------------------------------------------------

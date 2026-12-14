@@ -11,9 +11,9 @@
 用现行词表重新分类（analyzer.rule_analyzer.analyze_all）→ analyzer.flow.keyword_yield。
 判断（默认值，属门槛，用户可改）：
   - 一周 < MIN_POSTS（20）帖：帖太少，不判。
-  - 在用的小红书词「含看法」命中率 < LOW_PCT（10%）：建议换。
+  - 在用的小红书词「含看法」命中率 < LOW_PCT（10%）：建议加词（原词留，加同组同意思的新词；用户 2026-12-13）。
   - 停用的词 ≥ GOOD_PCT（15%）且 ≥ MIN_POSTS 帖：可换回。
-  - 股吧吧、老虎代码是股票代码不是搜索词：只列出，不建议换。
+  - 股吧吧、老虎代码是股票代码不是搜索词：只列出，不建议加词。
 换词属判断项：报告只提建议；用户说可以才改 config.SEARCH_KEYWORDS，改了记 logging。
 词表全表（analyzer.flow.WORD_LISTS）：每个词一周命中几帖，0 次的词列在一起——只列出，删不删、加不加词由用户决定。
 同一天有回测周报（run_daily 每周先跑回测）时，报告开头带回测的一句话与报告位置。
@@ -40,7 +40,9 @@ MIN_POSTS = 20
 LOW_PCT = 10.0
 GOOD_PCT = 15.0
 OUT_DIR = os.path.join(ROOT, "method", "automation", "keyword_reviews")
-BACKTEST_WEEKLY = os.path.join(ROOT, "method", "backtest recording", "weekly")   # 私有；公开版没有，就不带
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import weekly_db  # noqa: E402
+WEEKLY_DB = weekly_db.DB   # 回测一句话在 <周>/2. vs market/note.txt（私有回测；公开版没有，就不带）
 MARK = "搜索词周检"
 NO_XHS = "小红书无抓取档，不判"
 
@@ -127,11 +129,11 @@ def review(data_dir: str, days: int = 7, today: Optional[date] = None) -> Dict:
         elif r["posts"] < MIN_POSTS:
             r["verdict"] = "帖太少，不判"
         elif r["stance_yield_pct"] < LOW_PCT:
-            r["verdict"] = "建议换"
+            r["verdict"] = "建议加词"
         else:
             r["verdict"] = "保留"
     # 在用但一周 0 帖的词（抓不到）。整周没有小红书抓取档（新下载的副本、整周没抓）时是缺来源、
-    # 不是词的问题：标 NO_XHS，不算「建议换」（2026-12-05：新副本第一天周检曾报「建议换 28 个」）。
+    # 不是词的问题：标 NO_XHS，不算「建议加词」（2026-12-05：新副本第一天周检曾报「建议加词 28 个」）。
     have = {(r["sector"], r["keyword"]) for r in rows if r["source"] == "XHS"}
     for s, k in sorted(current - have):
         rows.append({"source": "XHS", "sector": s, "keyword": k, "posts": 0, "yield_pct": 0.0,
@@ -139,7 +141,7 @@ def review(data_dir: str, days: int = 7, today: Optional[date] = None) -> Dict:
     return {"today": today.isoformat(), "days": days, "raw_files": [os.path.basename(p) for p in paths], "xhs_files": used,
             "posts": sum(len(v) for v in posts.values()), "rows": rows, "words": word_table(hits),
             "backtest": backtest_note(today.isoformat()),
-            "rule": f"一周 ≥{MIN_POSTS} 帖才判；在用词「含看法」<{LOW_PCT:g}% 建议换；停用词 ≥{GOOD_PCT:g}% 可换回"}
+            "rule": f"一周 ≥{MIN_POSTS} 帖才判；在用词「含看法」<{LOW_PCT:g}% 建议加词；停用词 ≥{GOOD_PCT:g}% 可换回"}
 
 
 def word_table(hits: Dict[str, Dict[str, int]]) -> List[Dict]:
@@ -156,7 +158,7 @@ def word_table(hits: Dict[str, Dict[str, int]]) -> List[Dict]:
 
 
 def backtest_note(day: str) -> Optional[str]:
-    path = os.path.join(BACKTEST_WEEKLY, f"{day}.note.txt")
+    path = weekly_db.market_note(day, WEEKLY_DB)
     if not os.path.exists(path):
         return None
     with open(path, encoding="utf-8") as f:
@@ -170,11 +172,11 @@ def zero_words(rv: Dict) -> int:
 def to_markdown(rv: Dict) -> str:
     L = [f"# {MARK} · {rv['today']}（最近 {rv['days']} 天）", ""]
     if rv.get("backtest"):
-        L += [f"**本周回测**：{rv['backtest']}（报告 method/backtest recording/weekly/{rv['today']}.md）", ""]
+        L += [f"**本周回测**：{rv['backtest']}（报告 data/weekly review - database/<这一周>/{weekly_db.MARKET}/report.md）", ""]
     L += [f"资料：小红书 {len(rv['xhs_files'])} 天的抓取档（{'、'.join(rv['xhs_files']) or '无'}；每个词搜回的帖都算在该词下）；"
          f"股吧／老虎 {len(rv['raw_files'])} 天的 raw（跨天同帖只算一次）；共 {rv['posts']} 帖次，用现行词表重算。",
          f"规则：{rv['rule']}。换词要用户同意，改了记 logging。", ""]
-    order = {"建议换": 0, "一周没帖": 1, "可换回": 2, "帖太少，不判": 3, NO_XHS: 3, "保留": 4, "停用": 5, "代码（只列出）": 6}
+    order = {"建议加词": 0, "一周没帖": 1, "可换回": 2, "帖太少，不判": 3, NO_XHS: 3, "保留": 4, "停用": 5, "代码（只列出）": 6}
     for sector in [s for s in SECTOR_NAMES if any(r["sector"] == s for r in rv["rows"])]:
         L += [f"## {SECTOR_NAMES.get(sector, sector)}", "",
               "| 来源 | 词／代码 | 帖 | 态度 % | 含看法 % | 判断 |", "|---|---|---|---|---|---|"]
@@ -198,9 +200,9 @@ def to_markdown(rv: Dict) -> str:
 def summary_line(rv: Dict) -> str:
     if rv.get("xhs_files") == []:   # review() 读不到任何小红书抓取档
         return f"小红书最近 {rv['days']} 天没有抓取档，搜索词不判（缺来源，不是词的问题）"
-    low = [r for r in rv["rows"] if r["verdict"] in ("建议换", "一周没帖")]
+    low = [r for r in rv["rows"] if r["verdict"] in ("建议加词", "一周没帖")]
     back = [r for r in rv["rows"] if r["verdict"] == "可换回"]
-    parts = [f"建议换 {len(low)} 个" + ("（" + "、".join(f"{r['keyword']} {r['stance_yield_pct']}%" for r in low) + "）" if low else "")]
+    parts = [f"建议加词 {len(low)} 个" + ("（" + "、".join(f"{r['keyword']} {r['stance_yield_pct']}%" for r in low) + "）" if low else "")]
     if back:
         parts.append("可换回 " + "、".join(f"{r['keyword']} {r['stance_yield_pct']}%" for r in back))
     if rv.get("words"):
@@ -212,7 +214,7 @@ def append_log(rv: Dict, report_rel: str, log_root: Optional[str] = None) -> str
     """在 logging/<日期>/log.md 加一行；同日重跑就更新那一行（不重复）。"""
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from logbook import upsert_row
-    has_low = any(r["verdict"] in ("建议换", "一周没帖") for r in rv["rows"])
+    has_low = any(r["verdict"] in ("建议加词", "一周没帖") for r in rv["rows"])
     if rv.get("xhs_files") == []:   # review() 读不到任何小红书抓取档
         status = "**未修**：没有小红书抓取档，本周无法判断搜索词"
     else:

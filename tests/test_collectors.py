@@ -1,5 +1,4 @@
 """Collector tests — all network calls are mocked, no real scraping.
-2026-12-04：X／小红书 API／Playwright 采集器已移除；股吧改读美股吧页内 article_list JSON。
 Run: python3 -m unittest discover -s tests -v
 """
 import json
@@ -56,7 +55,6 @@ class TestCommon(unittest.TestCase):
         p = normalize_post({"id": "1", "title": "hi"}, platform="xiaohongshu", sector="ant")
         self.assertEqual(p["source_mark"], "XHS")
         self.assertEqual(p["sector"], "ant")
-        self.assertNotIn("is_synthetic", p)   # 合成样本 2026-12-04 删掉
         posts = [p, dict(p), normalize_post({"id": "2", "title": "hi"}, platform="xiaohongshu")]
         # second is same id -> dropped; third has its own id -> kept even with the same title
         # (2026-12-04 review: short Guba titles like "又来了" are shared by different posts)

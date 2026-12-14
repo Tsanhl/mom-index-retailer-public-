@@ -7,7 +7,7 @@
   「偏…」「拉锯／分歧」「样本不足」任一项出现就不算（三项有冲突或帖太少）。
 三项各自的门槛见 analyzer/flow.py（≥65% 冲进／贪婪／看多，<35% 逃出／恐慌／看空；不足 5 帖样本不足），规则未经回测。
 
-缺来源不再是警报（同日改警报定义）：照样记 manifest missing_sources，写在看板运行资料、摘要与简讯的「问题」。
+缺来源不算警报：记 manifest missing_sources，写在看板运行资料、摘要与简讯的「问题」。
 写 data/alerts_latest.json（本次）与 data/alert_history.jsonl（同日同对象同类型只记一次）。
 看板「今日警报」、每日摘要与简讯显示。默认开；.env ALERTS_ENABLED=0 关。
 """
@@ -18,7 +18,7 @@ from typing import Dict, List, Optional
 
 DATA_DIR = os.path.join(os.path.dirname(__file__), "data")
 
-# 总开关（用户 2026-12-04 开启；2026-12-05 审查：默认改为开，下载者不设 .env 也与文件一致；.env 写 ALERTS_ENABLED=0 可关）。
+# 总开关：默认开（下载者不设 .env 也一样）；.env 写 ALERTS_ENABLED=0 关。
 ALERTS_ENABLED = os.environ.get("ALERTS_ENABLED", "1").strip() == "1"
 
 RULES = {

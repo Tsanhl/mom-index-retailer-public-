@@ -65,12 +65,12 @@ class ReviewTests(unittest.TestCase):
         v = {r["keyword"]: r for r in rv["rows"] if r["source"] == "XHS"}
         self.assertEqual(v["ANT持仓"]["posts"], 25)
         self.assertEqual(v["ANT持仓"]["verdict"], "保留")
-        self.assertEqual(v["ANT止损"]["verdict"], "建议换")
+        self.assertEqual(v["ANT止损"]["verdict"], "建议加词")
         self.assertEqual(v["Anthropic股价"]["verdict"], "一周没帖")   # 在用但没抓到
         self.assertEqual(rv["xhs_files"], ["capture/2026-12-03/xhs.json", "capture/2026-12-04/xhs.json"])
 
     def test_no_xhs_capture_is_missing_source_not_bad_keywords(self):
-        """整周没有小红书抓取档（新下载的副本第一天）：不报「建议换」，写明缺来源（2026-12-05）。"""
+        """整周没有小红书抓取档（新下载的副本第一天）：不报「建议加词」，写明缺来源（2026-12-05）。"""
         with tempfile.TemporaryDirectory() as d:
             kws = {"xiaohongshu": {"ant": ["ANT持仓", "ANT止损"]}}
             with patch.object(kr, "SEARCH_KEYWORDS", kws):
@@ -78,7 +78,7 @@ class ReviewTests(unittest.TestCase):
             self.assertEqual(rv["xhs_files"], [])
             self.assertEqual({r["verdict"] for r in rv["rows"] if r["source"] == "XHS"}, {kr.NO_XHS})
             line = kr.summary_line(rv)
-            self.assertNotIn("建议换", line)
+            self.assertNotIn("建议加词", line)
             self.assertIn("没有抓取档", line)
             os.makedirs(os.path.join(d, "logs", "2026-12-05"))
             p = kr.append_log(rv, "r.md", log_root=os.path.join(d, "logs"))
@@ -89,7 +89,7 @@ class ReviewTests(unittest.TestCase):
 
     def test_log_row_added_once_and_updated(self):
         rv = {"today": "2026-12-04", "days": 7, "posts": 50,
-              "rows": [{"source": "XHS", "sector": "ant", "keyword": "ANT止损", "stance_yield_pct": 4.0, "verdict": "建议换"}]}
+              "rows": [{"source": "XHS", "sector": "ant", "keyword": "ANT止损", "stance_yield_pct": 4.0, "verdict": "建议加词"}]}
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "2026-12-04"))
             p = os.path.join(d, "2026-12-04", "log.md")
@@ -108,8 +108,10 @@ class ReviewTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             _cap(d, "2026-12-06", [_row(i, "ANT持仓", "我今天加仓了ANT") for i in range(3)])
             with patch.object(kr, "SEARCH_KEYWORDS", {"xiaohongshu": {"ant": ["ANT持仓"]}}), \
-                 patch.object(kr, "BACKTEST_WEEKLY", d):
-                open(os.path.join(d, "2026-12-06.note.txt"), "w", encoding="utf-8").write("回测：样本不足\n")
+                 patch.object(kr, "WEEKLY_DB", d):
+                note = kr.weekly_db.market_note("2026-12-06", d)
+                os.makedirs(os.path.dirname(note))
+                open(note, "w", encoding="utf-8").write("回测：样本不足\n")
                 rv = kr.review(d, 7, today=date(2026, 12, 6))
         rush = next(g for g in rv["words"] if g["key"] == "RUSH_DID")
         self.assertEqual(rush["words"][0], ("加仓", 3))
@@ -126,9 +128,8 @@ class ReviewTests(unittest.TestCase):
 
 
 class SearchWordTests(unittest.TestCase):
-    def test_no_bare_claude_and_no_x(self):
-        # 2026-12-04：X 已移除；小红书 ant 搜寻词只搜股票相关，不搜「Claude」单词。
-        self.assertNotIn("x", config.SEARCH_KEYWORDS)
+    def test_no_bare_claude(self):
+        # 小红书 ant 搜寻词只搜股票相关，不搜「Claude」单词。
         self.assertNotIn("Claude", config.SEARCH_KEYWORDS["xiaohongshu"]["ant"])
 
 

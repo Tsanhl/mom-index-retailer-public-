@@ -62,7 +62,7 @@ class KeywordsFileTests(unittest.TestCase):
 
 
 class EnglishKeywordMatchTests(unittest.TestCase):
-    """待决 2：英文词按词界、不分大小写；缩写不再命中单词内部。"""
+    """英文词按词界匹配，不分大小写，缩写不匹配单词内部。"""
 
     def test_acronym_not_inside_words(self):
         for text in ("OpenAI is huge", "people hope", "open the app", "heroes"):
@@ -88,13 +88,13 @@ class EnglishKeywordMatchTests(unittest.TestCase):
         self.assertTrue(_kw_in("panic", "I panicked"))
 
     def test_emotion_words_case_insensitive(self):
-        # 2026-12-04：小白分、买卖意图、旧情绪分随宝妈指数删掉；英文情绪词仍不分大小写。
+        # 英文情绪词不分大小写。
         r = analyze_post({"title": "All in on NVDA, LFG", "content": "", "platform": "tiger"}, "us_semis")
         self.assertGreater(r.emotion, 0)
 
 
 class ChineseSingleCharTests(unittest.TestCase):
-    """待决 3：单字词剔除排除复合词；「止损」不再是恐慌词。"""
+    """单字词排除复合词，「止损」不计入恐慌。"""
 
     def test_excluded_compounds_do_not_match(self):
         self.assertFalse(_kw_in("冲", "中美贸易冲突，对冲一下"))
@@ -172,6 +172,13 @@ class SymbolTests(unittest.TestCase):
         guba = {"id": "guba_c1", "title": "这是一个大机会，重仓买入必有后报", "platform": "guba", "keyword": "usIBIT",
                 "published_at": "2026-12-05 21:15"}
         self.assertEqual(analyze_post(dict(guba), "crypto").flow_excluded, "")
+        # MSTR 吧／页（2026-12-13 加）是公司股票帖：要提到币才算
+        for kw, plat in (("usMSTR", "guba"), ("MSTR", "tiger")):
+            mstr = {"id": f"m_{kw}", "title": "他们自己公司一直在抛售，清仓了", "platform": plat, "keyword": kw,
+                    "published_at": "2026-12-05 21:15"}
+            self.assertEqual(analyze_post(dict(mstr), "crypto").flow_excluded, "off_topic")
+            mstr["title"] = "比特币要涨，MSTR加仓了"
+            self.assertEqual(analyze_post(dict(mstr), "crypto").flow_excluded, "")
 
     def test_crypto_posts_count_only_in_crypto_sector(self):
         post = {"id": "xhs_c1", "title": "今天抄底了比特币，满仓", "platform": "xiaohongshu", "published_at": "1小时前"}

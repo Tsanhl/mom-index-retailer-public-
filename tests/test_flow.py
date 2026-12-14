@@ -233,6 +233,125 @@ class AggregateTests(unittest.TestCase):
         self.assertEqual(ov["by_sector"], {"nasdaq": 1, "us_semis": 1, "ant": 0})
 
 
+class AccuracyWeek1Fixes(unittest.TestCase):
+    """2026-12-13 准确率周检第一周的误判、漏判（用户：照这个方法改）。"""
+
+    def test_questions_are_not_actions(self):
+        self.assertEqual(classify_flow("可以抄底了吗🤔兄弟们", "xiaohongshu")["flow"], "ask")
+        self.assertEqual(classify_flow("可以做空了吗", "guba")["flow"], "ask")
+        self.assertEqual(classify_flow("年年买在市场最高点，会血亏吗？", "xiaohongshu")["flow"], "none")
+        self.assertEqual(classify_flow("SMC聪明钱是什么？为什么一止损价格就反弹？", "xiaohongshu")["flow"], "none")
+        # 别的分句照算
+        self.assertEqual(classify_flow("我抄底了，还能涨吗？", "xiaohongshu")["flow"], "rush")
+        self.assertEqual(classify_flow("谁说ANT不能买？这可太能买了", "xiaohongshu")["flow"], "rush")
+
+    def test_new_action_words(self):
+        self.assertEqual(classify_flow("大一定投纳指第52天记录", "xiaohongshu")["flow"], "rush")
+        self.assertEqual(classify_flow("定投打卡📈｜纳指620✅", "xiaohongshu")["flow"], "rush")
+        self.assertEqual(classify_flow("卖早了", "guba")["flow"], "flush")
+        self.assertEqual(classify_flow("SOXL又破前低，今天能不能接？", "xiaohongshu")["flow"], "ask")
+
+    def test_advice_others_and_stop_settings(self):
+        self.assertEqual(classify_flow("下周一，又是个适合加仓的好时机", "xiaohongshu")["flow"], "none")
+        self.assertEqual(classify_flow("来吧！大阴线我已经设置止损280，", "xiaohongshu")["flow"], "none")
+        self.assertEqual(classify_flow("如果我是美国人，卖房卖车梭哈英伟达！猛干", "guba")["flow"], "none")
+
+    def test_stance_words(self):
+        from analyzer.flow import classify_stance
+        self.assertEqual(classify_stance("又tm出利空了")["stance"], "")
+        self.assertEqual(classify_stance("美股纳指，利空落地，加仓等新行情了")["stance"], "bull")
+        self.assertEqual(classify_stance("比特币4w已见底，熊市结束！")["stance"], "bull")
+        self.assertEqual(classify_stance("大盘还没跌完，周三见分晓")["stance"], "bear")
+        self.assertEqual(classify_stance("又买贵了，草")["stance"], "")
+
+
+class AccuracyWeek1Round2(unittest.TestCase):
+    """2026-12-13 第二轮（用户：这周的改进做完、扩词表）：看法、恐慌的漏判。"""
+
+    def _a(self, t, sec="ant", plat="guba"):
+        from analyzer.rule_analyzer import analyze_post
+        return analyze_post({"id": t, "title": t, "platform": plat, "published_at": "2026-12-10 10:00"}, sec)
+
+    def test_stance_predictions(self):
+        from analyzer.flow import classify_stance
+        for t in ("今天必定新低的", "有望破新低！加油！", "要开始无量下跌了。", "120强压，可以空了", "十万亿rmb什么概念，就等基金接盘了"):
+            self.assertEqual(classify_stance(t)["stance"], "bear", t)
+        for t in ("又要新高了……", "新高的走势", "世界属于民主党这叫投名状预计会炒到五万亿市值。"):
+            self.assertEqual(classify_stance(t)["stance"], "bull", t)
+        self.assertEqual(classify_stance("要创新低吗")["stance"], "")          # 问句不算
+        self.assertEqual(classify_stance("美股｜ANT上新高")["stance"], "")     # 描述行情不算
+
+    def test_short_guba_posts_are_personal(self):
+        from analyzer.flow import _personal
+        self.assertTrue(_personal(self._a("完蛋了")))
+        self.assertLess(self._a("还能不能让人活啊").emotion, 0)
+        self.assertFalse(_personal(self._a("完蛋了", plat="xiaohongshu")))   # 小红书标题照旧要第一人称
+
+    def test_dca_checkin_not_spam(self):
+        r = self._a("定投打卡📈｜纳指620✅", "nasdaq", "xiaohongshu")
+        self.assertEqual((r.level, r.flow), ("", "rush"))
+        self.assertEqual(self._a("每日签到打卡").level, "垃圾帖")
+
+    def test_liquidation_news_and_short_close(self):
+        self.assertEqual(classify_flow("比特币凌晨闪崩至41541美元 单日爆仓", "xiaohongshu")["flow"], "none")
+        self.assertEqual(classify_flow("刷到无数人BTC爆仓一夜归零返贫的感受", "xiaohongshu")["flow"], "none")
+        self.assertEqual(classify_flow("我爆仓了", "xiaohongshu")["flow"], "flush")
+        self.assertEqual(classify_flow("爆仓了", "guba")["flow"], "flush")                # 股吧短帖＝本人
+        self.assertEqual(classify_flow("不做空了，改做多了", "guba")["flow"], "rush")
+        self.assertEqual(classify_flow("115设了止损线。应该到不了吧", "guba")["flow"], "none")
+
+    def test_market_words_not_greed(self):
+        self.assertEqual(self._a("kimi概念起飞").greed_hits, [])
+        self.assertEqual(self._a("终于暴涨了").greed_hits, [])
+        self.assertIn("梭哈", self._a("准备梭哈了").greed_hits)
+
+    def test_disclaimer_not_panic(self):
+        self.assertEqual(self._a("股票投资风险极大，严禁加杠杆，随时会有巨亏的风险。").fear_hits, [])
+        self.assertIn("巨亏", self._a("巨亏，死在了spx跳水前5分钟").fear_hits)
+
+
+class AccuracyWeek1Round3(unittest.TestCase):
+    """2026-12-13 第三轮（用户：再改一轮）＋评论区常见说法。"""
+
+    def _a(self, t, plat="guba"):
+        from analyzer.rule_analyzer import analyze_post
+        return analyze_post({"id": t, "title": t, "platform": plat}, "us_semis")
+
+    def test_someone_elses_self(self):
+        self.assertEqual(classify_flow("富爸爸清崎说自己清仓了", "xiaohongshu")["flow"], "none")
+        self.assertEqual(classify_flow("我自己清仓了", "xiaohongshu")["flow"], "flush")
+
+    def test_liquidation_words(self):
+        self.assertEqual(classify_flow("爆仓了", "xiaohongshu")["flow"], "flush")
+        self.assertEqual(classify_flow("我115爆仓位，你能秒我", "guba")["flow"], "none")
+        self.assertEqual(self._a("我115爆仓位").fear_hits, [])
+
+    def test_market_words_and_others_views(self):
+        from analyzer.flow import classify_stance
+        self.assertEqual(self._a("制造恐慌来维持股价，崩盘是必然的").fear_hits, [])
+        self.assertEqual(classify_stance("制造恐慌来维持股价，崩盘是必然的")["stance"], "bear")   # 崩盘仍是看空
+        self.assertEqual(classify_stance("space和克劳德必须活一个。大家看好吧。")["stance"], "")
+        self.assertEqual(classify_stance("虽然市场看空占绝大部分，但流通盘少")["stance"], "")
+
+    def test_trapped_at_the_top(self):
+        self.assertIn("半山腰", self._a("我被挂在半山腰了", "xhs_comment").fear_hits)
+        self.assertIn("站岗", self._a("又在山顶站岗", "xhs_comment").fear_hits)
+
+
+class CommentQuotesTest(unittest.TestCase):
+    """评论区（2026-12-13）：情绪最强的评论，同样的话只列一次。"""
+
+    def test_same_words_listed_once(self):
+        from analyzer.flow import aggregate_comments
+        from analyzer.rule_analyzer import analyze_post
+        rs = [analyze_post({"id": f"c{i}", "title": t, "platform": "xhs_comment", "likes": 9 - i, "parent_id": f"xhs_n{i}"},
+                           "us_semis") for i, t in enumerate(["我被挂在半山腰了", "我被挂在半山腰了", "被套了，只能熬"])]
+        c = aggregate_comments(rs, quotes=3)
+        self.assertEqual([q["text"] for q in c["fear_quotes"]], ["我被挂在半山腰了", "被套了，只能熬"])
+        self.assertEqual(c["comments"], 3)
+        self.assertEqual(c["notes"], 3)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -257,9 +376,10 @@ class EmotionTests(unittest.TestCase):
 
     def test_quotes_prefer_own_posts(self):
         from analyzer.flow import aggregate_emotion
-        rs = [self._r("抄底的思考"), self._r("11月25日我抄底了！")]
+        # 2026-12-13：「抄底」不再算贪婪（准确率周检），改用「梭哈」
+        rs = [self._r("梭哈的思考"), self._r("11月25日我梭哈了！")]
         e = aggregate_emotion(rs, quotes=1)
-        self.assertEqual(e["greed_quotes"][0]["text"], "11月25日我抄底了！")
+        self.assertEqual(e["greed_quotes"][0]["text"], "11月25日我梭哈了！")
 
     def test_label(self):
         from analyzer.flow import emotion_label
@@ -377,8 +497,8 @@ class MisclassFixes20261205(unittest.TestCase):
         self.assertEqual(classify_stance("这还高估啊，周一啦10个点直接干爆龙头就完了")["stance"], "bull")
         self.assertEqual(classify_stance("12.4 存储大涨 但便宜的背后往往是陷阱")["stance"], "bear")
         self.assertEqual(classify_stance("这波是空头陷阱")["stance"], "bull")
-        # 原本的判断不变
-        self.assertEqual(classify_stance("利空太多了")["stance"], "bear")
+        # 原本的判断不变（「利空」2026-12-13 起不算看法：多是报消息）
+        self.assertEqual(classify_stance("利空太多了")["stance"], "")
         self.assertEqual(classify_stance("英伟达估值高估了")["stance"], "bear")
         self.assertEqual(classify_stance("现在很便宜")["stance"], "bull")
 

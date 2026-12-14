@@ -11,7 +11,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 
-from collectors.guba_collector import from_capture_rows  # noqa: E402
+from collectors.guba_collector import from_capture_rows, third_page_stats  # noqa: E402
 
 NOW = datetime(2026, 12, 4, 12, 0, 0)
 
@@ -23,6 +23,22 @@ def _row(pid, title, board="usANT", sector="ant", ptype=0, when="2026-12-04 08:0
 
 
 class FromCaptureTests(unittest.TestCase):
+    def test_page3_increment(self):
+        def row(pid, page, board="usNVDA", **kwargs):
+            return _row(pid, "今天我加仓了", board, "us_semis", page=page, **kwargs)
+
+        rows = [row(1, 1), row(2, 2), row(2, 3), row(3, 3), row(3, 3), row(4, 3),
+                row(5, 3, ptype=1), row(6, 3, when="2026-11-01 08:00:00"),
+                row(7, 3), row(7, 1, "usSOXX")]
+        posts = from_capture_rows(rows, now=NOW)
+        # 模拟 4 已在前一天分析。2 和 7 在其他页也可抓到。
+        posts["us_semis"] = [p for p in posts["us_semis"] if p["id"] != "guba_4"]
+        stats = third_page_stats(rows, posts, NOW)
+        self.assertEqual(stats["usNVDA"], {"personal": 4, "new": 1})
+        self.assertIsNone(stats["usAMD"])
+        rows += [row(8, 1, "usAMD"), row(9, 2, "usAMD"), row(3, 3, "usAMD")]
+        self.assertEqual(third_page_stats(rows, posts, NOW)["usAMD"], {"personal": 1, "new": 0})
+
     def test_filters_like_http(self):
         rows = [_row(1, "要拉爆空头了"), _row(2, "ANT资讯", ptype=1),
                 _row(3, "老帖", when="2026-11-01 08:00:00"), _row(1, "要拉爆空头了", page=2),
@@ -47,7 +63,17 @@ class ReceiverTests(unittest.TestCase):
 
     def test_route_accepts_guba(self):
         src = open(os.path.join(ROOT, "tools", "capture_receiver.py"), encoding="utf-8").read()
-        self.assertIn('r"/capture/(xhs|guba)"', src)
+        self.assertIn('r"/capture/(xhs|xhs_comments|guba)"', src)
+
+    def test_comments_merge_by_note(self):
+        # 评论区一列＝一篇帖：同一词开了两篇，分两次送也都留着；同一篇重送才替换（2026-12-13）
+        from capture_receiver import save_capture
+        with tempfile.TemporaryDirectory() as d:
+            note = lambda i: {"id": f"n{i}", "sector": "ant", "keyword": "ANT被套", "comments": [{"text": "被套了"}]}
+            save_capture("xhs_comments", [note(1)], merge=True, capture_dir=d, now=NOW)
+            save_capture("xhs_comments", [note(2)], merge=True, capture_dir=d, now=NOW)
+            _, total, replaced = save_capture("xhs_comments", [note(2)], merge=True, capture_dir=d, now=NOW)
+        self.assertEqual((total, replaced), (2, 1))
 
 
 class PipelineUsesCaptureTests(unittest.TestCase):

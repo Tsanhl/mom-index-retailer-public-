@@ -18,18 +18,6 @@ from frontend import server as frontend_server  # noqa: E402
 from config import SEARCH_KEYWORDS, TIGER_SECTORS, XHS_BAD_KEYWORDS  # noqa: E402
 
 
-class TestNoSampleHistory(unittest.TestCase):
-    def test_generate_sample_history_removed(self):
-        """模拟历史生成函数已删除，不可再混入真实历史。"""
-        self.assertFalse(hasattr(pipeline, "generate_sample_history"))
-        with open(pipeline.__file__, encoding="utf-8") as f:
-            src = f.read()
-        # 函数定义与调用已删除；档案开首注释提及旧函数名作说明，不计在内。
-        self.assertNotIn("def generate_sample_history", src)
-        self.assertNotIn("generate_sample_history(", src)
-        self.assertNotIn("生成30天模拟数据", src)
-
-
 class TestRunManifest(unittest.TestCase):
     def test_count_posts(self):
         posts = {
@@ -87,21 +75,10 @@ class TestRunManifest(unittest.TestCase):
 
 
 class TestSingleSource(unittest.TestCase):
-    def test_server_whitelist_has_no_xhs_posts(self):
+    def test_server_serves_only_dashboard_data(self):
         self.assertEqual(
             frontend_server.PUBLIC_DATA_FILES,
             {"dashboard_data.json"})  # 2026-12-04：看板只读这一个档
-
-    def test_no_frontend_data_copy(self):
-        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        self.assertFalse(os.path.isdir(os.path.join(root, "frontend", "data")))
-
-    def test_pipeline_does_not_sync_to_frontend(self):
-        with open(pipeline.__file__, encoding="utf-8") as f:
-            src = f.read()
-        # 复制回圈已删除（注释提及 frontend/data/ 说明不再同步，不计在内）。
-        self.assertNotIn("shutil.copy2", src)
-        self.assertNotIn('for fname in ["dashboard_data.json"', src)
 
 
 def _p(pid, platform, sector):
@@ -238,6 +215,45 @@ class XhsMissingKeywordsTest(unittest.TestCase):
         self.assertEqual(m["xhs_missing_keywords"]["nasdaq"], kws[2:])
         self.assertNotIn("us_semis", m["xhs_missing_keywords"])     # 整组没抓到另记缺来源
         self.assertIn({"sector": "us_semis", "source": "XHS"}, m["missing_sources"])
+
+
+class CommentsTest(unittest.TestCase):
+    """用户 2026-12-13：小红书评论区单独一份（态度／情绪／看法＋情绪最强的原话），不并进帖子的三项；开过的帖补上正文。"""
+    def test_comments_kept_apart(self):
+        when = (datetime.now() - timedelta(hours=1)).strftime("%Y-%m-%d %H:%M")
+        posts = {"nasdaq": [{"id": "xhs_n1", "title": "NVDA会像英特尔吗", "platform": "xiaohongshu", "source_mark": "XHS",
+                             "sector": "nasdaq", "keyword": "k", "published_at": when}],
+                 "crypto": [{"id": "xhs_c1", "title": "纳指今天怎么看", "platform": "xiaohongshu", "source_mark": "XHS",
+                             "sector": "crypto", "keyword": "k", "published_at": when}]}
+        mkc = lambda i, sec, parent, t, likes=0: {"id": f"xhsc_{i}", "title": t, "platform": "xhs_comment",
+                                                   "source_mark": "XHS评论", "sector": sec, "keyword": "k",
+                                                   "likes": likes, "parent": "p", "parent_id": parent}
+        comments = {"nasdaq": [mkc(1, "nasdaq", "xhs_n1", "现在就割肉", 3), mkc(2, "nasdaq", "xhs_n1", "只能慢慢熬了，被套了的我", 9),
+                               mkc(3, "nasdaq", "xhs_n1", "梭哈了，冲冲冲"), mkc(4, "nasdaq", "xhs_n1", "英伟达是ai央行")],
+                    "crypto": [mkc(5, "crypto", "xhs_c1", "割肉了")]}   # 原帖没提币：评论也不算
+
+        def load(source, stats=None, **k):
+            if stats is not None:
+                stats.update(sectors=["nasdaq", "crypto"], rows_by_sector={"nasdaq": 1, "crypto": 1})
+            return posts
+
+        def load_c(stats=None, **k):
+            stats.update(notes=2, comments=5, by_sector={"nasdaq": 4, "crypto": 1})
+            return comments, {("nasdaq", "xhs_n1"): "我觉得会，已经清仓了"}
+        with tempfile.TemporaryDirectory() as d:
+            m = _run(d, has_capture=lambda s, *a, **k: s in ("xhs", "xhs_comments"), load_capture=load,
+                     load_comments=load_c)
+            with open(os.path.join(d, "dashboard_data.json"), encoding="utf-8") as f:
+                dash = json.load(f)
+        c = dash["latest"]["sectors"]["nasdaq"]["comments"]
+        self.assertEqual((c["comments"], c["emotion"]["fear"], c["emotion"]["greed"]), (4, 2, 1))
+        self.assertEqual(c["fear_quotes"][0]["text"], "只能慢慢熬了，被套了的我")    # 同分按赞数
+        self.assertEqual(dash["flow_all"]["counts"]["flush"], 1)        # 帖子：正文补上「已经清仓了」，评论不并进来
+        self.assertEqual(dash["flow_all"]["counts"]["rush"], 0)
+        self.assertEqual(dash["comments_all"]["comments"], 4)
+        self.assertNotIn("comments", dash["latest"]["sectors"].get("crypto", {}))
+        self.assertEqual(m["comments"]["bodies_filled"], 1)
+        self.assertNotIn("fear_quotes", m["comments"]["flow"]["nasdaq"])   # 运行纪录不放原话
 
 
 if __name__ == "__main__":

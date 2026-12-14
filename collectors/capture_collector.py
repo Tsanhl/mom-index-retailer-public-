@@ -10,10 +10,16 @@ Flow (the one daily route, see method/WORKFLOW.md):
   3. pipeline.py uses today's capture file for that source when it exists; with no capture,
      XHS is reported missing (no fallback).
 
+  4. (2026-12-13) The same tab opens the most-liked notes per group and reads their comments
+     (tools/xhs_comments.js) → xhs_comments.json; load_comments turns each comment into a post
+     with platform "xhs_comment" and hands back the note bodies to fill the XHS posts' content.
+
 Row fields written by the crawl:
-  xhs: sector, keyword, id, title, likes, (optional) content, author
+  xhs: sector, keyword, id, title, likes, (optional) content, author, xt (token, not kept)
+  xhs_comments: sector, keyword, id (note), title, content (note body), total, comments [{text, likes, time}]
 Counts are parsed with parse_count ("1.2万" → 12000, "Like" → 0).
 """
+import hashlib
 import json
 import os
 import sys as _sys
@@ -82,7 +88,7 @@ def load_capture(source: str, day: Optional[str] = None, data_dir: str = DATA_DI
     """
     with open(capture_path(source, day, data_dir), encoding="utf-8") as f:
         doc = json.load(f)
-    make = _xhs_post  # 2026-12-04：X 已移除，只剩小红书
+    make = _xhs_post
     out: Dict[str, List[Dict]] = {}
     n_total = 0
     n_unknown = 0
@@ -135,3 +141,43 @@ def load_capture(source: str, day: Optional[str] = None, data_dir: str = DATA_DI
         })
         return deduped
     return {s: _dedupe(s, ps) for s, ps in out.items()}
+
+
+def load_comments(day: Optional[str] = None, data_dir: str = DATA_DIR,
+                  stats: Optional[Dict] = None) -> tuple:
+    """今天的评论区档（xhs_comments.json）→ ({板块: [评论帖]}, {(板块, 帖 id): 帖子正文})。
+
+    每条一级评论变成一帖：platform="xhs_comment"，id＝xhsc_<帖 id>_<文字 sha1 前 10 位>（同帖同话只算一次），
+    parent＝原帖标题，url＝原帖（不带 token），不记评论人名字与属地。stats 记 notes／comments／sectors。"""
+    with open(capture_path("xhs_comments", day, data_dir), encoding="utf-8") as f:
+        doc = json.load(f)
+    out: Dict[str, List[Dict]] = {}
+    bodies: Dict[tuple, str] = {}
+    n_notes = 0
+    for r in doc.get("rows", []):
+        sector, nid = r.get("sector"), r.get("id")
+        if sector not in SECTOR_KEYS or not nid:
+            continue
+        n_notes += 1
+        if (r.get("content") or "").strip():
+            bodies[(sector, f"xhs_{nid}")] = r["content"].strip()
+        for c in r.get("comments") or []:
+            text = " ".join((c.get("text") or "").split())
+            if not text:
+                continue
+            out.setdefault(sector, []).append(normalize_post({
+                "id": f"xhsc_{nid}_{hashlib.sha1(text.encode('utf-8')).hexdigest()[:10]}",
+                "title": text[:200],
+                "url": f"https://www.xiaohongshu.com/explore/{nid}",
+                "author": "",
+                "likes": parse_count(c.get("likes")),
+                "published_at": c.get("time", ""),
+                "parent": (r.get("title") or "").strip()[:80],
+                "parent_id": f"xhs_{nid}",
+                "collect_method": "chrome_capture",
+            }, platform="xhs_comment", sector=sector, keyword=r.get("keyword", "")))
+    out = {s: dedupe_posts(ps) for s, ps in out.items()}
+    if stats is not None:
+        stats.update({"notes": n_notes, "comments": sum(len(v) for v in out.values()),
+                      "by_sector": {s: len(v) for s, v in out.items()}})
+    return out, bodies

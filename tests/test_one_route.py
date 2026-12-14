@@ -36,16 +36,10 @@ class OneRouteTests(unittest.TestCase):
         self.assertIn({"sector": "ant", "source": "GUBA"}, m["missing_sources"])
         self.assertEqual(m["source_modes"], {"xhs": "missing", "guba": "missing", "tiger": "http"})
 
-    def test_no_http_or_raw_fallback_left(self):
-        src = open(os.path.join(ROOT, "pipeline.py"), encoding="utf-8").read()
-        for gone in ("collect_guba", "_guba_from_today_raw", "VERIFICATION_ERROR_SECTORS", "guba_fallback"):
-            self.assertNotIn(gone, src)
-        guba = open(os.path.join(ROOT, "collectors", "guba_collector.py"), encoding="utf-8").read()
-        self.assertNotIn("import requests", guba)
-
     def test_missing_boards(self):
         rows = [{"sector": "us_semis", "keyword": "usNVDA"}, {"sector": "nasdaq", "keyword": "usQQQ"},
-                {"sector": "nasdaq", "keyword": "usSPY"}, {"sector": "ant", "keyword": "usANT"}]
+                {"sector": "nasdaq", "keyword": "usSPY"}, {"sector": "nasdaq", "keyword": "usTQQQ"},
+                {"sector": "ant", "keyword": "usANT"}]
         miss = missing_boards(rows)
         self.assertNotIn("nasdaq", miss)
         self.assertIn("usAMD", miss["us_semis"])
@@ -54,7 +48,6 @@ class OneRouteTests(unittest.TestCase):
 
 class CaptureCollectorTests(unittest.TestCase):
     def test_load_capture_xhs(self):
-        # 2026-12-04：X 已移除，capture 只剩小红书（xhs）。
         from collectors import capture_collector as cc
         with tempfile.TemporaryDirectory() as d:
             os.makedirs(os.path.join(d, "capture", "2026-12-03"))

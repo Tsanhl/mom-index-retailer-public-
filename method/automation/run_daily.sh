@@ -16,10 +16,10 @@ PY="python3"
 [ -x "$ROOT/.venv/bin/python3" ] && PY="$ROOT/.venv/bin/python3"
 
 fail() {  # $1 哪一步  $2 退出码
-  "$PY" method/automation/notify.py send "散户态度 $DAY：$1失败" "退出码 $2，看 method/automation/logs/$DAY.log" >> "$LOG" 2>&1
+  "$PY" method/automation/notify.py send "散户态度 ${DAY}：$1失败" "退出码 $2，看 method/automation/logs/$DAY.log" >> "$LOG" 2>&1
   "$PY" method/automation/logbook.py "$DAY" "每日运行失败" "：$1退出码 $2" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/run_daily.sh" >> "$LOG" 2>&1
   echo "===== $(date '+%F %T') run_daily $1失败（$2） =====" >> "$LOG"
-  echo "run_daily 失败 $DAY：$1退出码 $2；看 method/automation/logs/$DAY.log，已记 logging/$DAY/log.md"
+  echo "run_daily 失败 ${DAY}：$1退出码 $2；看 method/automation/logs/$DAY.log，已记 logging/$DAY/log.md"
   exit "$2"
 }
 
@@ -57,7 +57,8 @@ if [ -f "$BT" ]; then
     if ! "$PY" "$BT" weekly >> "$LOG" 2>&1; then
       PROBLEMS+=("回测周报失败（看 method/automation/logs/$DAY.log）")
     fi
-    [ -f "method/backtest recording/weekly/$DAY.note.txt" ] && SUM_ARGS+=(--note "method/backtest recording/weekly/$DAY.note.txt")
+    NOTE="$("$PY" method/automation/weekly_db.py note "$DAY")"   # data/weekly review - database/<周>/2. vs market/note.txt
+    [ -f "$NOTE" ] && SUM_ARGS+=(--note "$NOTE")
   fi
 fi
 
@@ -67,6 +68,11 @@ if [ "$WEEKLY" -eq 1 ]; then
     echo "搜索词周检失败（不影响今日结果）" >> "$LOG"
     PROBLEMS+=("搜索词周检失败（keyword_review.py，看 method/automation/logs/$DAY.log）")
     "$PY" method/automation/logbook.py "$DAY" "搜索词周检失败" "：keyword_review.py 出错（今日结果照出）" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/keyword_review.py" >> "$LOG" 2>&1
+  fi
+  # 准确率周检（用户 2026-12-13）：抽 precision／recall 样本；gold 由排程任务里的 Claude 在第 ⑥ 步标，再跑 accuracy.py score。
+  if ! "$PY" method/automation/accuracy.py sample --log >> "$LOG" 2>&1; then
+    PROBLEMS+=("准确率周检抽样失败（accuracy.py，看 method/automation/logs/$DAY.log）")
+    "$PY" method/automation/logbook.py "$DAY" "准确率周检失败" "：accuracy.py sample 出错（今日结果照出）" "**未修**：看 method/automation/logs/$DAY.log，排程任务当场修" "method/automation/accuracy.py" >> "$LOG" 2>&1
   fi
 fi
 
@@ -90,5 +96,5 @@ if ! lsof -nP -iTCP:8765 -sTCP:LISTEN >/dev/null 2>&1; then
 fi
 echo "===== $(date '+%F %T') run_daily 完成 =====" >> "$LOG"
 # 给排程任务看的结果（其余输出都在 log 档）：非致命问题几项、简讯在哪、logging 在哪。
-echo "run_daily 完成 $DAY：非致命问题 ${#PROBLEMS[@]} 项；简讯 method/automation/summaries/$DAY.message.txt；问题与修复记 logging/$DAY/log.md"
+echo "run_daily 完成 ${DAY}：非致命问题 ${#PROBLEMS[@]} 项；简讯 method/automation/summaries/$DAY.message.txt；问题与修复记 logging/$DAY/log.md"
 for P in ${PROBLEMS[@]+"${PROBLEMS[@]}"}; do echo "  - $P"; done

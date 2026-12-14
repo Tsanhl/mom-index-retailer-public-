@@ -5,7 +5,8 @@ data/capture/<YYYY-MM-DD>/xhs.json. Since the 2026-12-04 review the DEFAULT is m
 added to today's file and only the keywords sent again are replaced (a crawl split by a security
 check or a closed tab never loses its checkpoint). Overwriting the day's file needs ?replace=1
 (window.name {replace:true}). X was removed on 2026-12-04. Accepted: "xhs", and since 2026-12-04
-(user: 股吧改用 Chrome) "guba" — rows from tools/guba_extract.js, keyword = board (usANT…).
+(user: 股吧改用 Chrome) "guba" — rows from tools/guba_extract.js, keyword = board (usANT…);
+since 2026-12-13 "xhs_comments" — one row per opened note (tools/xhs_comments.js), merged by note id.
 Requests must be Content-Type application/json and, when the browser sends an Origin, come from
 this receiver's own page (blocks other web pages from posting into the capture file). GET /capture.html serves a tiny page that forwards window.name to
 this receiver, so a crawl tab can carry its data here without crossing site CSP.
@@ -31,6 +32,7 @@ def save_capture(source, rows, merge=False, capture_dir=CAPTURE_DIR, now=None):
 
     merge=True keeps the rows already in today's file, except those whose keyword
     appears in the new rows (a keyword crawled again replaces its old rows).
+    xhs_comments rows are one note each: merged by (sector, id) instead of keyword.
     """
     now = now or datetime.now()
     out_dir = os.path.join(capture_dir, now.strftime("%Y-%m-%d"))
@@ -40,8 +42,9 @@ def save_capture(source, rows, merge=False, capture_dir=CAPTURE_DIR, now=None):
     if merge and os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
-        new_kw = {r.get("keyword") for r in rows if isinstance(r, dict)}
-        kept = [r for r in old.get("rows", []) if r.get("keyword") not in new_kw]
+        key = (lambda r: (r.get("sector"), r.get("id"))) if source == "xhs_comments" else (lambda r: r.get("keyword"))
+        new_kw = {key(r) for r in rows if isinstance(r, dict)}
+        kept = [r for r in old.get("rows", []) if key(r) not in new_kw]
         replaced = len(old.get("rows", [])) - len(kept)
         old_rows = kept
         batches = old.get("batches") or [{"captured_at": old.get("captured_at"),
@@ -73,7 +76,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         path, _, query = self.path.partition("?")
-        m = re.fullmatch(r"/capture/(xhs|guba)", path)
+        m = re.fullmatch(r"/capture/(xhs|xhs_comments|guba)", path)
         if not m:
             return self._send(404, b"not found")
         origin = self.headers.get("Origin")

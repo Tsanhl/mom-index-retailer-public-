@@ -3,8 +3,21 @@
 .venv/
 __pycache__/
 *.pyc
-# 整个 data/ 都是本机运行数据（抓取档、raw、去重记录、警报、宏观、看板数据），一律不入库
-data/
+# data/ 是本机运行数据（抓取档、raw、去重记录、警报、宏观、看板数据），一律不入库；
+# 例外：每周总检资料库（用户 2026-12-13）只有数字的档入私有仓库（回测周报 2026-12-05 起就推私有）——
+# index.md、trend.md、history.jsonl、各周 2. vs market/；含帖子原话的 1. precision recall/、gold.csv 只在本机。
+data/*
+!data/weekly review - database/
+data/weekly review - database/*
+!data/weekly review - database/index.md
+!data/weekly review - database/trend.md
+!data/weekly review - database/history.jsonl
+!data/weekly review - database/??-??-???? - ??-??-????/
+data/weekly review - database/*/*
+!data/weekly review - database/*/2. vs market/
+data/weekly review - database/*/2. vs market/*
+!data/weekly review - database/*/2. vs market/report.md
+!data/weekly review - database/*/2. vs market/note.txt
 method/automation/summaries/
 method/automation/logs/
 .DS_Store
@@ -12,6 +25,6 @@ method/automation/logs/
 logging/*
 !logging/README.md
 method/automation/keyword_reviews/
-# 2026-12-05 用户：回测资料夹（含 records/、weekly/）推私有仓库；公开仓库由 release_public.py 整个排除
+# 2026-12-05 用户：回测资料夹（records/）推私有仓库；公开仓库由 release_public.py 整个排除。周报 2026-12-13 起在每周资料库（见上）
 # 2026-12-05 用户：公开看板（GitHub Pages）只放去掉原话的数据（method/automation/publish_public.py）
 !docs/data/

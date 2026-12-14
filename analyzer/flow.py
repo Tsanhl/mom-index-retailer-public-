@@ -126,6 +126,11 @@ def age_hours(published_at: str, collected_at: str = "", china_time: bool = Fals
     return None
 
 
+_OTHER_SELF = re.compile(r"(?:说|他|她|它|人家|对方)自己")
+# 股吧短帖（≤30 字）算发帖人自己的话（_personal、本人才算的词；2026-12-13）
+GUBA_SHORT = 30
+
+
 def classify_flow(text: str, platform: str = "", crypto_ok: bool = False, need_crypto: bool = False) -> Dict:
     """一帖的冲进／逃出分类。回传 dict：flow、stage、strength、hits、flags、excluded。"""
     t = " ".join((text or "").split())
@@ -140,12 +145,17 @@ def classify_flow(text: str, platform: str = "", crypto_ok: bool = False, need_c
     rush_did, flush_did = _hits("RUSH_DID", t_act), _hits("FLUSH_DID", t_act)
     ask = _hits("ASK", t, check_neg=False)
     rush_want, flush_want = _hits("RUSH_WANT", t), _hits("FLUSH_WANT", t_act)
-    first_person = bool(_any("FIRST_PERSON", t))
+    # 「富爸爸清崎说自己清仓了」「他自己割了」：这里的「自己」是别人，不算发帖人第一人称（2026-12-13）
+    first_person = bool(_any("FIRST_PERSON", _OTHER_SELF.sub("", t)))
+    # 本人：第一人称、股吧 30 字内的短帖、小红书评论（都是发言人自己的话；2026-12-13）
+    self_said = first_person or platform == "xhs_comment" or (platform == "guba" and len(t) <= GUBA_SHORT)
     # 单独的「抄底」「梭哈」「上车」「定投」「做多」只在本人说时才算（用户 2026-12-04／12-06）：「抄底的思考」是内容帖，
     # 「这波我抄底」才算；「做空做多信手拈来」这类并列先遮掉（t_act）。
-    if first_person:
+    if self_said:
         rush_want += [h for h in _hits("RUSH_WANT_SELF", t_act) if h not in rush_want]
-    # 做空（2026-12-04）：「开始空Ant」「空一波」直接算逃出；「空单平了」直接算冲进（不再反转）。
+        # 「爆仓」：「我爆仓了」才算逃出；「比特币单日爆仓」「无数人爆仓」是行情新闻（2026-12-13）
+        flush_did += [h for h in _hits("FLUSH_DID_SELF", t_act) if h not in flush_did]
+    # 做空（2026-12-04）：「开始空Ant」「空一波」直接算逃出；「空单平了」直接算冲进。
     short_open, short_close = _hits("SHORT_OPEN", t_act), _hits("SHORT_CLOSE", t_act)
     symbols = extract_symbols(t)
 
@@ -177,6 +187,14 @@ def classify_flow(text: str, platform: str = "", crypto_ok: bool = False, need_c
     # 「假如1999年买入英伟达」「如果当初清仓」「如果五年前买了…现在会怎样」：假设句，没有真的做（2026-12-04／12-05）。
     if _any("HYPOTHETICAL", t) or _hypothetical_when(t):
         rush_did, flush_did = [], []
+        # 反事实的「想做」也不是真的想（「如果我是美国人，卖房卖车梭哈英伟达」，2026-12-13）
+        rush_want, flush_want = [], []
+
+    # 问句里的买卖词不是本人做了（2026-12-13 准确率周检：「可以抄底了吗」「会血亏吗？」「为什么一止损价格就反弹？」）；
+    # 在问由 ASK 词表认。同一帖别的分句照算（「我抄底了，还能涨吗？」）。
+    rush_did, flush_did, rush_want, flush_want, short_open, short_close = (
+        [h for h in hs if not _in_question(t_act, h)]
+        for hs in (rush_did, flush_did, rush_want, flush_want, short_open, short_close))
 
     # 「买了Anthropic股票的人开香槟了吗」：动作属于别人，不是发帖人自己做的。
     if not first_person:
@@ -207,6 +225,23 @@ def classify_flow(text: str, platform: str = "", crypto_ok: bool = False, need_c
         out["short_flipped"] = True
     out.update(flow=flow, stage=stage, hits=hits, strength=2 if stage == "did" else 1)
     return _flags(out, t)
+
+
+_CLAUSE_END = re.compile(r"[，,。！!；;？?\s～~…]")
+
+
+def _in_question(t: str, kw: str) -> bool:
+    """kw 每次出现都在问句分句里（分句以标点或空格分开，连同结尾的标点；含 吗／嘛／？／? 的分句算问句）。
+    「谁说ANT不能买？这可太能买了」：后一分句不是问句，照算。"""
+    pos = _finditer(kw, t)
+    if not pos:
+        return False
+    for p in pos:
+        a = max((m.end() for m in _CLAUSE_END.finditer(t, 0, p)), default=0)
+        m = _CLAUSE_END.search(t, p + len(kw))
+        if not _QUESTION.search(t[a:m.end() if m else len(t)]):
+            return False
+    return True
 
 
 def _hypothetical_when(t: str) -> bool:
@@ -455,11 +490,16 @@ def _emo_quote(r) -> Dict:
 
 
 def _personal(r) -> bool:
-    """个人帖：有冲进／逃出／在问动作，或用第一人称写。
+    """个人帖：有冲进／逃出／在问动作，或用第一人称写，或是股吧短帖、小红书评论。
     「英伟达暴跌反转为什么是…」这类分析帖里的暴跌／暴涨是在描述行情，不是发帖人的情绪，故不计。"""
     if getattr(r, "flow", "none") in ("rush", "flush", "ask", "mixed"):
         return True
-    return bool(_any("FIRST_PERSON", getattr(r, "text", "") or getattr(r, "title", "")))
+    t = getattr(r, "text", "") or getattr(r, "title", "")
+    # 股吧的短帖（≤30 字）就是发帖人自己的话：「完蛋了」「还能不能让人活啊」（2026-12-13 准确率周检漏判）；
+    # 小红书评论也是评论人自己的话（2026-12-13 加评论区）
+    if getattr(r, "platform", "") == "xhs_comment" or (getattr(r, "platform", "") == "guba" and len(t) <= GUBA_SHORT):
+        return True
+    return bool(_any("FIRST_PERSON", t))
 
 
 def aggregate_emotion(results: Iterable, quotes: int = 3) -> Dict:
@@ -668,10 +708,46 @@ def keyword_yield(results_by_sector: Dict[str, Iterable]) -> List[Dict]:
     return out
 
 
+def _comment_quote(r) -> Dict:
+    return {"text": getattr(r, "text", "") or getattr(r, "title", ""), "likes": getattr(r, "likes", 0),
+            "emotion": getattr(r, "emotion", 0), "url": getattr(r, "url", ""), "platform": "xhs_comment",
+            "parent": getattr(r, "parent", ""),
+            "hits": (getattr(r, "greed_hits", []) or []) + (getattr(r, "fear_hits", []) or [])}
+
+
+def aggregate_comments(results: Iterable, quotes: int = 3) -> Dict:
+    """小红书评论区（2026-12-13）：评论单独一份——态度／情绪／看法照同一套规则算帖数与判断，
+    再列情绪最强的评论（贪婪端、恐慌端各 quotes 条：情绪分绝对值大的先，同分按赞数；同样的话只列一次）。不并进帖子的三项。"""
+    rs = [r for r in results if getattr(r, "level", "") != "垃圾帖" and not getattr(r, "flow_excluded", "")]
+    f = aggregate_flow(rs, quotes=0, emo_quotes=0)
+    greed = sorted([r for r in rs if (getattr(r, "emotion", 0) or 0) > 0], key=lambda r: (-r.emotion, -(r.likes or 0)))
+    fear = sorted([r for r in rs if (getattr(r, "emotion", 0) or 0) < 0], key=lambda r: (r.emotion, -(r.likes or 0)))
+    return {"comments": len(rs), "notes": len({getattr(r, "parent_id", "") for r in rs}),
+            "label": f["label"], "counts": f["counts"],
+            "emotion": {k: f["emotion"][k] for k in ("label", "greed", "fear", "greed_share")},
+            "stance": {k: f["stance"][k] for k in ("label", "bull", "bear", "bull_share")},
+            "greed_quotes": [_comment_quote(r) for r in _distinct(greed, quotes)],
+            "fear_quotes": [_comment_quote(r) for r in _distinct(fear, quotes)]}
+
+
+def _distinct(rs: List, n: int) -> List:
+    """前 n 条话不重复的评论（「跌跌跌」在几篇帖下都有时只列一次）。"""
+    out, seen = [], set()
+    for r in rs:
+        key = " ".join((r.text or r.title or "").split())
+        if key not in seen:
+            seen.add(key)
+            out.append(r)
+        if len(out) == n:
+            break
+    return out
+
+
 # 词表周检全表（method/automation/keyword_review.py）：每类列哪些词表、怎么叫。
 WORD_LISTS = {
     "态度": [("RUSH_DID", "已冲进"), ("RUSH_WANT", "想冲进"), ("RUSH_WANT_SELF", "想冲进（本人说才算）"),
-             ("FLUSH_DID", "已逃出"), ("FLUSH_WANT", "想逃出／正在承受"), ("ASK", "犹豫（问）"),
+             ("FLUSH_DID", "已逃出"), ("FLUSH_DID_SELF", "已逃出（本人说才算）"),
+             ("FLUSH_WANT", "想逃出／正在承受"), ("ASK", "犹豫（问）"),
              ("SHORT_OPEN", "开空（算逃出）"), ("SHORT_CLOSE", "平空（算冲进）")],
     "看法": [("STANCE_BULL", "看多"), ("STANCE_BEAR", "看空")],
     "情绪": [("EMOTION_GREED", "贪婪"), ("EMOTION_FEAR", "恐慌")],

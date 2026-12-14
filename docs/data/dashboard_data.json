@@ -1,78 +1,74 @@
 {
  "latest": {
-  "date": "2026-12-10",
+  "date": "2026-12-14",
   "sectors": {
    "nasdaq": {
     "flow": {
      "basis": "real_only",
-     "posts": 299,
-     "counted": 265,
+     "posts": 211,
+     "counted": 181,
      "counts": {
-      "rush": 32,
-      "flush": 19,
-      "ask": 1,
-      "mixed": 2,
-      "none": 211
+      "rush": 20,
+      "flush": 9,
+      "ask": 4,
+      "mixed": 0,
+      "none": 148
      },
      "did": {
-      "rush": 29,
-      "flush": 14
+      "rush": 19,
+      "flush": 8
      },
      "excluded": {
-      "news": 26,
-      "education": 6,
-      "crypto": 2
+      "news": 18,
+      "education": 11,
+      "a_share": 1
      },
      "flags": {
-      "leverage": 0,
+      "leverage": 2,
       "short_bet": 0,
       "newbie": 0,
-      "big_money": 1
+      "big_money": 4
      },
      "last48h": {
-      "rush": 22,
-      "flush": 12
+      "rush": 11,
+      "flush": 5
      },
      "by_source": {
       "XHS": {
-       "rush": 31,
-       "flush": 16,
-       "ask": 1,
-       "posts": 222
+       "rush": 18,
+       "flush": 7,
+       "ask": 4,
+       "posts": 148
       },
       "GUBA": {
        "rush": 0,
        "flush": 0,
        "ask": 0,
-       "posts": 30
+       "posts": 20
       },
       "TIGER": {
-       "rush": 1,
-       "flush": 3,
+       "rush": 2,
+       "flush": 2,
        "ask": 0,
        "posts": 13
       }
      },
      "weights": {
-      "rush": 61.0,
-      "flush": 33.0
+      "rush": 39.0,
+      "flush": 17.0
      },
      "small": false,
      "emotion": {
-      "posts": 71,
-      "small": false,
-      "greed": 5,
-      "fear": 9,
-      "calm": 57,
+      "posts": 64,
+      "small": true,
+      "greed": 1,
+      "fear": 2,
+      "calm": 61,
       "last48h": {
-       "greed": 4,
-       "fear": 5
+       "greed": 1,
+       "fear": 2
       },
       "greed_words": [
-       [
-        "抄底",
-        4
-       ],
        [
         "满仓",
         1
@@ -80,130 +76,122 @@
       ],
       "fear_words": [
        [
-        "亏麻",
-        4
-       ],
-       [
-        "大跌",
-        2
-       ],
-       [
-        "亏钱",
+        "亏了",
         1
        ],
        [
-        "大阴线",
-        1
-       ],
-       [
-        "血亏",
-        1
-       ]
-      ],
-      "label": "偏恐慌",
-      "greed_share": 35.7
-     },
-     "stance": {
-      "posts": 265,
-      "bull": 1,
-      "bear": 3,
-      "small": true,
-      "last48h": {
-       "bull": 1,
-       "bear": 3
-      },
-      "words": [
-       [
-        "利空",
-        2
-       ],
-       [
-        "便宜",
-        1
-       ],
-       [
-        "贵了",
+        "被套",
         1
        ]
       ],
       "label": "样本不足",
-      "bull_share": 25.0
+      "greed_share": 33.3
      },
-     "label": "偏冲进",
-     "rush_share": 64.9
+     "stance": {
+      "posts": 181,
+      "bull": 1,
+      "bear": 4,
+      "small": true,
+      "last48h": {
+       "bull": 0,
+       "bear": 3
+      },
+      "words": [
+       [
+        "崩盘",
+        1
+       ],
+       [
+        "熊市",
+        1
+       ],
+       [
+        "看多",
+        1
+       ],
+       [
+        "看空",
+        1
+       ],
+       [
+        "看跌",
+        1
+       ]
+      ],
+      "label": "看空",
+      "bull_share": 20.0
+     },
+     "label": "冲进",
+     "rush_share": 69.6
     }
    },
    "us_semis": {
     "flow": {
      "basis": "real_only",
-     "posts": 588,
-     "counted": 531,
+     "posts": 330,
+     "counted": 291,
      "counts": {
-      "rush": 22,
-      "flush": 16,
+      "rush": 21,
+      "flush": 9,
       "ask": 4,
-      "mixed": 2,
-      "none": 487
+      "mixed": 0,
+      "none": 257
      },
      "did": {
-      "rush": 17,
-      "flush": 15
+      "rush": 18,
+      "flush": 5
      },
      "excluded": {
-      "news": 48,
-      "a_share": 7,
-      "education": 2
+      "news": 27,
+      "education": 7,
+      "a_share": 5
      },
      "flags": {
-      "leverage": 2,
-      "short_bet": 6,
+      "leverage": 1,
+      "short_bet": 0,
       "newbie": 0,
       "big_money": 3
      },
      "last48h": {
-      "rush": 17,
-      "flush": 14
+      "rush": 10,
+      "flush": 5
      },
      "by_source": {
       "XHS": {
-       "rush": 15,
+       "rush": 12,
        "flush": 6,
-       "ask": 4,
-       "posts": 207
+       "ask": 3,
+       "posts": 156
       },
       "GUBA": {
        "rush": 5,
-       "flush": 7,
+       "flush": 1,
        "ask": 0,
-       "posts": 241
+       "posts": 90
       },
       "TIGER": {
-       "rush": 2,
-       "flush": 3,
-       "ask": 0,
-       "posts": 83
+       "rush": 4,
+       "flush": 2,
+       "ask": 1,
+       "posts": 45
       }
      },
      "weights": {
       "rush": 39.0,
-      "flush": 31.0
+      "flush": 14.0
      },
      "small": false,
      "emotion": {
-      "posts": 90,
-      "small": false,
-      "greed": 7,
-      "fear": 3,
-      "calm": 80,
+      "posts": 117,
+      "small": true,
+      "greed": 1,
+      "fear": 6,
+      "calm": 110,
       "last48h": {
-       "greed": 6,
-       "fear": 2
+       "greed": 0,
+       "fear": 4
       },
       "greed_words": [
-       [
-        "抄底",
-        5
-       ],
        [
         "梭哈",
         1
@@ -215,427 +203,261 @@
       ],
       "fear_words": [
        [
-        "亏麻",
-        1
-       ],
-       [
-        "大跌",
-        1
-       ],
-       [
-        "暴跌",
-        1
-       ]
-      ],
-      "label": "贪婪",
-      "greed_share": 70.0
-     },
-     "stance": {
-      "posts": 531,
-      "bull": 7,
-      "bear": 8,
-      "small": false,
-      "last48h": {
-       "bull": 6,
-       "bear": 5
-      },
-      "words": [
-       [
-        "看空",
+        "被套",
         3
        ],
        [
-        "利空",
-        2
-       ],
-       [
-        "看好",
-        2
-       ],
-       [
-        "不卖",
+        "割肉",
         1
        ],
        [
-        "便宜",
+        "套牢",
         1
        ],
        [
-        "利好",
+        "完蛋",
         1
        ]
       ],
-      "label": "分歧",
-      "bull_share": 46.7
-     },
-     "label": "偏冲进",
-     "rush_share": 55.7
-    }
-   },
-   "ant": {
-    "flow": {
-     "basis": "real_only",
-     "posts": 414,
-     "counted": 386,
-     "counts": {
-      "rush": 10,
-      "flush": 8,
-      "ask": 0,
-      "mixed": 3,
-      "none": 365
-     },
-     "did": {
-      "rush": 8,
-      "flush": 8
-     },
-     "excluded": {
-      "news": 22,
-      "crypto": 3,
-      "education": 1,
-      "a_share": 2
-     },
-     "flags": {
-      "leverage": 0,
-      "short_bet": 4,
-      "newbie": 0,
-      "big_money": 1
-     },
-     "last48h": {
-      "rush": 9,
-      "flush": 3
-     },
-     "by_source": {
-      "XHS": {
-       "rush": 4,
-       "flush": 1,
-       "ask": 0,
-       "posts": 116
-      },
-      "GUBA": {
-       "rush": 6,
-       "flush": 6,
-       "ask": 0,
-       "posts": 254
-      },
-      "TIGER": {
-       "rush": 0,
-       "flush": 1,
-       "ask": 0,
-       "posts": 16
-      }
-     },
-     "weights": {
-      "rush": 18.0,
-      "flush": 16.0
-     },
-     "small": false,
-     "emotion": {
-      "posts": 62,
-      "small": true,
-      "greed": 2,
-      "fear": 2,
-      "calm": 58,
-      "last48h": {
-       "greed": 2,
-       "fear": 2
-      },
-      "greed_words": [
-       [
-        "抄底",
-        1
-       ],
-       [
-        "满仓",
-        1
-       ]
-      ],
-      "fear_words": [
-       [
-        "亏死",
-        1
-       ],
-       [
-        "跑路",
-        1
-       ]
-      ],
-      "label": "样本不足",
-      "greed_share": 50.0
+      "label": "恐慌",
+      "greed_share": 14.3
      },
      "stance": {
-      "posts": 386,
-      "bull": 8,
+      "posts": 291,
+      "bull": 9,
       "bear": 7,
       "small": false,
       "last48h": {
        "bull": 7,
-       "bear": 4
+       "bear": 2
       },
       "words": [
        [
-        "利空",
-        3
+        "不卖",
+        4
        ],
        [
         "便宜",
         2
        ],
        [
-        "泡沫",
-        2
+        "下跌趋势",
+        1
        ],
        [
-        "低估",
+        "值得买",
+        1
+       ],
+       [
+        "利空出尽",
         1
        ],
        [
         "崩盘",
         1
-       ],
-       [
-        "拉升",
-        1
        ]
       ],
-      "label": "分歧",
-      "bull_share": 53.3
+      "label": "偏看多",
+      "bull_share": 56.2
      },
-     "label": "拉锯",
-     "rush_share": 52.9
+     "label": "冲进",
+     "rush_share": 73.6
     }
    },
-   "crypto": {
+   "ant": {
     "flow": {
      "basis": "real_only",
-     "posts": 302,
-     "counted": 129,
+     "posts": 136,
+     "counted": 123,
      "counts": {
       "rush": 3,
-      "flush": 7,
-      "ask": 2,
+      "flush": 6,
+      "ask": 0,
       "mixed": 1,
-      "none": 116
+      "none": 113
      },
      "did": {
-      "rush": 3,
-      "flush": 7
+      "rush": 2,
+      "flush": 2
      },
      "excluded": {
-      "off_topic": 166,
-      "news": 7
+      "education": 2,
+      "news": 10,
+      "crypto": 1
      },
      "flags": {
       "leverage": 0,
       "short_bet": 0,
       "newbie": 0,
-      "big_money": 1
+      "big_money": 0
      },
      "last48h": {
-      "rush": 1,
+      "rush": 3,
+      "flush": 4
+     },
+     "by_source": {
+      "XHS": {
+       "rush": 3,
+       "flush": 6,
+       "ask": 0,
+       "posts": 119
+      },
+      "TIGER": {
+       "rush": 0,
+       "flush": 0,
+       "ask": 0,
+       "posts": 4
+      }
+     },
+     "weights": {
+      "rush": 5.0,
+      "flush": 8.0
+     },
+     "small": true,
+     "emotion": {
+      "posts": 12,
+      "small": true,
+      "greed": 0,
+      "fear": 5,
+      "calm": 7,
+      "last48h": {
+       "greed": 0,
+       "fear": 4
+      },
+      "greed_words": [],
+      "fear_words": [
+       [
+        "被套",
+        4
+       ],
+       [
+        "亏到",
+        1
+       ]
+      ],
+      "label": "恐慌",
+      "greed_share": 0.0
+     },
+     "stance": {
+      "posts": 123,
+      "bull": 1,
+      "bear": 0,
+      "small": true,
+      "last48h": {
+       "bull": 1,
+       "bear": 0
+      },
+      "words": [
+       [
+        "看涨",
+        1
+       ]
+      ],
+      "label": "样本不足",
+      "bull_share": 100.0
+     },
+     "label": "偏逃出",
+     "rush_share": 38.5
+    }
+   },
+   "crypto": {
+    "flow": {
+     "basis": "real_only",
+     "posts": 25,
+     "counted": 13,
+     "counts": {
+      "rush": 0,
+      "flush": 3,
+      "ask": 0,
+      "mixed": 0,
+      "none": 10
+     },
+     "did": {
+      "rush": 0,
+      "flush": 3
+     },
+     "excluded": {
+      "off_topic": 10,
+      "news": 2
+     },
+     "flags": {
+      "leverage": 0,
+      "short_bet": 0,
+      "newbie": 0,
+      "big_money": 0
+     },
+     "last48h": {
+      "rush": 0,
       "flush": 1
      },
      "by_source": {
       "XHS": {
-       "rush": 1,
-       "flush": 5,
+       "rush": 0,
+       "flush": 2,
        "ask": 0,
-       "posts": 69
-      },
-      "GUBA": {
-       "rush": 2,
-       "flush": 1,
-       "ask": 2,
-       "posts": 48
+       "posts": 8
       },
       "TIGER": {
        "rush": 0,
        "flush": 1,
        "ask": 0,
-       "posts": 12
+       "posts": 5
       }
      },
      "weights": {
-      "rush": 6.0,
-      "flush": 14.0
+      "rush": 0.0,
+      "flush": 6.0
      },
-     "small": false,
+     "small": true,
      "emotion": {
-      "posts": 20,
+      "posts": 5,
       "small": true,
-      "greed": 2,
+      "greed": 0,
       "fear": 0,
-      "calm": 18,
+      "calm": 5,
       "last48h": {
        "greed": 0,
        "fear": 0
       },
-      "greed_words": [
-       [
-        "发财",
-        1
-       ],
-       [
-        "抄底",
-        1
-       ]
-      ],
+      "greed_words": [],
       "fear_words": [],
       "label": "样本不足",
-      "greed_share": 100.0
+      "greed_share": null
      },
      "stance": {
-      "posts": 129,
+      "posts": 13,
       "bull": 0,
-      "bear": 3,
+      "bear": 0,
       "small": true,
       "last48h": {
        "bull": 0,
-       "bear": 1
+       "bear": 0
       },
-      "words": [
-       [
-        "凉了",
-        1
-       ],
-       [
-        "熊市",
-        1
-       ],
-       [
-        "骗局",
-        1
-       ]
-      ],
+      "words": [],
       "label": "样本不足",
-      "bull_share": 0.0
+      "bull_share": null
      },
-     "label": "逃出",
-     "rush_share": 30.0
+     "label": "样本不足",
+     "rush_share": 0.0
     },
     "subs": {
      "BTC": {
       "basis": "real_only",
-      "posts": 117,
-      "counted": 112,
+      "posts": 15,
+      "counted": 13,
       "counts": {
-       "rush": 2,
-       "flush": 6,
-       "ask": 2,
-       "mixed": 1,
-       "none": 101
-      },
-      "did": {
-       "rush": 2,
-       "flush": 6
-      },
-      "excluded": {
-       "news": 5
-      },
-      "flags": {
-       "leverage": 0,
-       "short_bet": 0,
-       "newbie": 0,
-       "big_money": 1
-      },
-      "last48h": {
-       "rush": 1,
-       "flush": 1
-      },
-      "by_source": {
-       "XHS": {
-        "rush": 0,
-        "flush": 4,
-        "ask": 0,
-        "posts": 53
-       },
-       "GUBA": {
-        "rush": 2,
-        "flush": 1,
-        "ask": 2,
-        "posts": 48
-       },
-       "TIGER": {
-        "rush": 0,
-        "flush": 1,
-        "ask": 0,
-        "posts": 11
-       }
-      },
-      "weights": {
-       "rush": 4.0,
-       "flush": 12.0
-      },
-      "small": true,
-      "emotion": {
-       "posts": 17,
-       "small": true,
-       "greed": 2,
-       "fear": 0,
-       "calm": 15,
-       "last48h": {
-        "greed": 0,
-        "fear": 0
-       },
-       "greed_words": [
-        [
-         "发财",
-         1
-        ],
-        [
-         "抄底",
-         1
-        ]
-       ],
-       "fear_words": [],
-       "label": "样本不足",
-       "greed_share": 100.0
-      },
-      "stance": {
-       "posts": 112,
-       "bull": 0,
-       "bear": 3,
-       "small": true,
-       "last48h": {
-        "bull": 0,
-        "bear": 1
-       },
-       "words": [
-        [
-         "凉了",
-         1
-        ],
-        [
-         "熊市",
-         1
-        ],
-        [
-         "骗局",
-         1
-        ]
-       ],
-       "label": "样本不足",
-       "bull_share": 0.0
-      },
-      "label": "逃出",
-      "rush_share": 25.0
-     },
-     "ETH": {
-      "basis": "real_only",
-      "posts": 11,
-      "counted": 10,
-      "counts": {
-       "rush": 1,
-       "flush": 0,
+       "rush": 0,
+       "flush": 3,
        "ask": 0,
        "mixed": 0,
-       "none": 9
+       "none": 10
       },
       "did": {
-       "rush": 1,
-       "flush": 0
+       "rush": 0,
+       "flush": 3
       },
       "excluded": {
-       "news": 1
+       "news": 2
       },
       "flags": {
        "leverage": 0,
@@ -645,33 +467,33 @@
       },
       "last48h": {
        "rush": 0,
-       "flush": 0
+       "flush": 1
       },
       "by_source": {
        "XHS": {
-        "rush": 1,
-        "flush": 0,
+        "rush": 0,
+        "flush": 2,
         "ask": 0,
         "posts": 8
        },
        "TIGER": {
         "rush": 0,
-        "flush": 0,
+        "flush": 1,
         "ask": 0,
-        "posts": 2
+        "posts": 5
        }
       },
       "weights": {
-       "rush": 2.0,
-       "flush": 0.0
+       "rush": 0.0,
+       "flush": 6.0
       },
       "small": true,
       "emotion": {
-       "posts": 1,
+       "posts": 5,
        "small": true,
        "greed": 0,
        "fear": 0,
-       "calm": 1,
+       "calm": 5,
        "last48h": {
         "greed": 0,
         "fear": 0
@@ -682,7 +504,7 @@
        "greed_share": null
       },
       "stance": {
-       "posts": 10,
+       "posts": 13,
        "bull": 0,
        "bear": 0,
        "small": true,
@@ -695,7 +517,70 @@
        "bull_share": null
       },
       "label": "样本不足",
-      "rush_share": 100.0
+      "rush_share": 0.0
+     },
+     "ETH": {
+      "basis": "real_only",
+      "posts": 0,
+      "counted": 0,
+      "counts": {
+       "rush": 0,
+       "flush": 0,
+       "ask": 0,
+       "mixed": 0,
+       "none": 0
+      },
+      "did": {
+       "rush": 0,
+       "flush": 0
+      },
+      "excluded": {},
+      "flags": {
+       "leverage": 0,
+       "short_bet": 0,
+       "newbie": 0,
+       "big_money": 0
+      },
+      "last48h": {
+       "rush": 0,
+       "flush": 0
+      },
+      "by_source": {},
+      "weights": {
+       "rush": 0.0,
+       "flush": 0.0
+      },
+      "small": true,
+      "emotion": {
+       "posts": 0,
+       "small": true,
+       "greed": 0,
+       "fear": 0,
+       "calm": 0,
+       "last48h": {
+        "greed": 0,
+        "fear": 0
+       },
+       "greed_words": [],
+       "fear_words": [],
+       "label": "样本不足",
+       "greed_share": null
+      },
+      "stance": {
+       "posts": 0,
+       "bull": 0,
+       "bear": 0,
+       "small": true,
+       "last48h": {
+        "bull": 0,
+        "bear": 0
+       },
+       "words": [],
+       "label": "样本不足",
+       "bull_share": null
+      },
+      "label": "样本不足",
+      "rush_share": null
      }
     }
    }
@@ -759,49 +644,49 @@
   }
  ],
  "macro": {
-  "date": "2026-12-09",
-  "fetched_at": "2026-12-10T16:29:41.582789+00:00",
+  "date": "2026-12-13",
+  "fetched_at": "2026-12-14T09:48:36.463912+00:00",
   "source": "yahoo",
   "symbols": {
    "nasdaq": {
     "symbol": "^NDX",
     "name": "纳斯达克 100 指数",
-    "close": 26852.4395,
-    "prev_close": 26691.3809,
-    "change_pct": 0.6,
+    "close": 26312.8496,
+    "prev_close": 25980.1191,
+    "change_pct": 1.28,
     "currency": "USD"
    },
    "us_semis": {
     "symbol": "SOXX",
     "name": "美股半导体 ETF",
-    "close": 135.55,
-    "prev_close": 130.95,
-    "change_pct": 3.51,
+    "close": 133.75,
+    "prev_close": 128.74,
+    "change_pct": 3.89,
     "currency": "USD"
    },
    "ant": {
     "symbol": "ANT",
     "name": "Anthropic",
-    "close": 118.47,
-    "prev_close": 116.8,
-    "change_pct": 1.43,
+    "close": 121.64,
+    "prev_close": 116.2,
+    "change_pct": 4.68,
     "currency": "USD"
    },
    "crypto": {
     "symbol": "BTC-USD",
     "name": "比特币（美元）",
-    "close": 50420.1289,
-    "prev_close": 47297.5195,
-    "change_pct": 6.6,
+    "close": 47585.7734,
+    "prev_close": 47602.0625,
+    "change_pct": -0.03,
     "currency": "USD"
    }
   },
   "vix": {
    "symbol": "^VIX",
    "name": "VIX 恐慌指数",
-   "close": 20.73,
-   "prev_close": 21.83,
-   "change_pct": -5.04,
+   "close": 23.25,
+   "prev_close": 26.23,
+   "change_pct": -11.36,
    "currency": "USD"
   },
   "errors": {},
@@ -811,75 +696,71 @@
  "alerts": [],
  "flow_all": {
   "basis": "real_only",
-  "posts": 1243,
-  "counted": 1131,
+  "posts": 640,
+  "counted": 562,
   "counts": {
-   "rush": 58,
-   "flush": 39,
-   "ask": 4,
-   "mixed": 4,
-   "none": 1026
+   "rush": 42,
+   "flush": 21,
+   "ask": 6,
+   "mixed": 1,
+   "none": 492
   },
   "did": {
-   "rush": 49,
-   "flush": 34
+   "rush": 37,
+   "flush": 13
   },
   "excluded": {
-   "news": 90,
-   "education": 8,
-   "crypto": 5,
-   "a_share": 9
+   "news": 53,
+   "education": 18,
+   "a_share": 6,
+   "crypto": 1
   },
   "flags": {
-   "leverage": 2,
-   "short_bet": 10,
+   "leverage": 3,
+   "short_bet": 0,
    "newbie": 0,
-   "big_money": 4
+   "big_money": 7
   },
   "last48h": {
-   "rush": 44,
-   "flush": 26
+   "rush": 24,
+   "flush": 13
   },
   "by_source": {
    "XHS": {
-    "rush": 45,
-    "flush": 21,
-    "ask": 4,
-    "posts": 502
+    "rush": 31,
+    "flush": 18,
+    "ask": 5,
+    "posts": 392
    },
    "GUBA": {
-    "rush": 11,
-    "flush": 13,
+    "rush": 5,
+    "flush": 1,
     "ask": 0,
-    "posts": 522
+    "posts": 110
    },
    "TIGER": {
-    "rush": 2,
-    "flush": 5,
-    "ask": 0,
-    "posts": 107
+    "rush": 6,
+    "flush": 2,
+    "ask": 1,
+    "posts": 60
    }
   },
   "weights": {
-   "rush": 107.0,
-   "flush": 73.0
+   "rush": 79.0,
+   "flush": 34.0
   },
   "small": false,
   "emotion": {
-   "posts": 205,
+   "posts": 184,
    "small": false,
-   "greed": 10,
-   "fear": 13,
-   "calm": 182,
+   "greed": 2,
+   "fear": 12,
+   "calm": 170,
    "last48h": {
-    "greed": 8,
-    "fear": 8
+    "greed": 1,
+    "fear": 9
    },
    "greed_words": [
-    [
-     "抄底",
-     7
-    ],
     [
      "满仓",
      2
@@ -891,123 +772,78 @@
    ],
    "fear_words": [
     [
-     "亏麻",
-     4
-    ],
-    [
-     "大跌",
-     3
-    ],
-    [
-     "亏死",
-     1
-    ],
-    [
-     "亏钱",
-     1
-    ],
-    [
-     "大阴线",
-     1
-    ]
-   ],
-   "label": "偏恐慌",
-   "greed_share": 43.5
-  },
-  "stance": {
-   "posts": 1131,
-   "bull": 16,
-   "bear": 18,
-   "small": false,
-   "last48h": {
-    "bull": 14,
-    "bear": 12
-   },
-   "words": [
-    [
-     "利空",
+     "被套",
      7
     ],
     [
+     "亏了",
+     1
+    ],
+    [
+     "亏到",
+     1
+    ],
+    [
+     "割肉",
+     1
+    ],
+    [
+     "套牢",
+     1
+    ]
+   ],
+   "label": "恐慌",
+   "greed_share": 14.3
+  },
+  "stance": {
+   "posts": 562,
+   "bull": 11,
+   "bear": 11,
+   "small": false,
+   "last48h": {
+    "bull": 8,
+    "bear": 5
+   },
+   "words": [
+    [
+     "不卖",
+     4
+    ],
+    [
      "便宜",
-     4
-    ],
-    [
-     "看空",
-     4
-    ],
-    [
-     "看好",
-     3
+     2
     ],
     [
      "崩盘",
      2
     ],
     [
-     "拉升",
+     "看空",
      2
+    ],
+    [
+     "看跌",
+     2
+    ],
+    [
+     "下跌趋势",
+     1
     ]
    ],
    "label": "分歧",
-   "bull_share": 47.1
+   "bull_share": 50.0
   },
-  "label": "偏冲进",
-  "rush_share": 59.4
+  "label": "冲进",
+  "rush_share": 69.9
  },
+ "comments_all": null,
  "ticker_flow": [
   {
    "symbol": "NVDA",
-   "posts": 261,
-   "rush": 12,
-   "flush": 8,
-   "ask": 4,
-   "label": "偏冲进",
-   "rush_share": 58.8,
-   "small": false,
-   "named": true,
-   "emotion": {
-    "label": "偏贪婪",
-    "greed": 4,
-    "fear": 3,
-    "greed_share": 57.1
-   },
-   "stance": {
-    "label": "分歧",
-    "bull": 7,
-    "bear": 7,
-    "bull_share": 50.0
-   }
-  },
-  {
-   "symbol": "ANT",
-   "posts": 310,
-   "rush": 8,
-   "flush": 8,
-   "ask": 0,
-   "label": "拉锯",
-   "rush_share": 46.7,
-   "small": false,
-   "named": true,
-   "emotion": {
-    "label": "样本不足",
-    "greed": 2,
-    "fear": 2,
-    "greed_share": 50.0
-   },
-   "stance": {
-    "label": "分歧",
-    "bull": 7,
-    "bear": 6,
-    "bull_share": 53.8
-   }
-  },
-  {
-   "symbol": "QQQ",
-   "posts": 108,
-   "rush": 14,
+   "posts": 140,
+   "rush": 11,
    "flush": 2,
-   "ask": 0,
+   "ask": 3,
    "label": "冲进",
    "rush_share": 87.5,
    "small": false,
@@ -1019,43 +855,43 @@
     "greed_share": 0.0
    },
    "stance": {
+    "label": "分歧",
+    "bull": 8,
+    "bear": 7,
+    "bull_share": 53.3
+   }
+  },
+  {
+   "symbol": "QQQ",
+   "posts": 76,
+   "rush": 7,
+   "flush": 3,
+   "ask": 0,
+   "label": "冲进",
+   "rush_share": 70.0,
+   "small": false,
+   "named": true,
+   "emotion": {
+    "label": "样本不足",
+    "greed": 0,
+    "fear": 0,
+    "greed_share": null
+   },
+   "stance": {
     "label": "样本不足",
     "bull": 1,
-    "bear": 2,
-    "bull_share": 33.3
+    "bear": 1,
+    "bull_share": 50.0
    }
   },
   {
    "symbol": "BTC",
-   "posts": 112,
-   "rush": 2,
-   "flush": 6,
-   "ask": 2,
-   "label": "逃出",
-   "rush_share": 25.0,
-   "small": true,
-   "named": true,
-   "emotion": {
-    "label": "样本不足",
-    "greed": 2,
-    "fear": 0,
-    "greed_share": 100.0
-   },
-   "stance": {
-    "label": "样本不足",
-    "bull": 0,
-    "bear": 3,
-    "bull_share": 0.0
-   }
-  },
-  {
-   "symbol": "SPY",
-   "posts": 16,
-   "rush": 1,
-   "flush": 2,
+   "posts": 13,
+   "rush": 0,
+   "flush": 3,
    "ask": 0,
    "label": "样本不足",
-   "rush_share": 20.0,
+   "rush_share": 0.0,
    "small": true,
    "named": true,
    "emotion": {
@@ -1073,12 +909,12 @@
   },
   {
    "symbol": "AMD",
-   "posts": 54,
-   "rush": 0,
-   "flush": 2,
+   "posts": 43,
+   "rush": 1,
+   "flush": 1,
    "ask": 0,
    "label": "样本不足",
-   "rush_share": 0.0,
+   "rush_share": 33.3,
    "small": true,
    "named": true,
    "emotion": {
@@ -1095,32 +931,32 @@
    }
   },
   {
-   "symbol": "SOXX",
-   "posts": 76,
-   "rush": 0,
-   "flush": 1,
+   "symbol": "ANT",
+   "posts": 42,
+   "rush": 2,
+   "flush": 0,
    "ask": 0,
    "label": "样本不足",
-   "rush_share": 0.0,
+   "rush_share": 100.0,
    "small": true,
    "named": true,
    "emotion": {
     "label": "样本不足",
     "greed": 0,
-    "fear": 0,
-    "greed_share": null
+    "fear": 1,
+    "greed_share": 0.0
    },
    "stance": {
     "label": "样本不足",
-    "bull": 0,
-    "bear": 1,
-    "bull_share": 0.0
+    "bull": 1,
+    "bear": 0,
+    "bull_share": 100.0
    }
   },
   {
-   "symbol": "ETH",
-   "posts": 10,
-   "rush": 1,
+   "symbol": "SPY",
+   "posts": 14,
+   "rush": 2,
    "flush": 0,
    "ask": 0,
    "label": "样本不足",
@@ -1141,8 +977,8 @@
    }
   },
   {
-   "symbol": "SMH",
-   "posts": 2,
+   "symbol": "SOXX",
+   "posts": 25,
    "rush": 0,
    "flush": 0,
    "ask": 0,
@@ -1165,12 +1001,35 @@
   },
   {
    "symbol": "SOXL",
-   "posts": 6,
-   "rush": 1,
+   "posts": 14,
+   "rush": 5,
    "flush": 0,
    "ask": 0,
-   "label": "样本不足",
+   "label": "冲进",
    "rush_share": 100.0,
+   "small": true,
+   "named": false,
+   "emotion": {
+    "label": "样本不足",
+    "greed": 1,
+    "fear": 0,
+    "greed_share": 100.0
+   },
+   "stance": {
+    "label": "样本不足",
+    "bull": 1,
+    "bear": 0,
+    "bull_share": 100.0
+   }
+  },
+  {
+   "symbol": "TSLA",
+   "posts": 3,
+   "rush": 0,
+   "flush": 1,
+   "ask": 1,
+   "label": "样本不足",
+   "rush_share": 0.0,
    "small": true,
    "named": false,
    "emotion": {
@@ -1187,20 +1046,20 @@
    }
   },
   {
-   "symbol": "AVGO",
-   "posts": 5,
-   "rush": 1,
+   "symbol": "TQQQ",
+   "posts": 9,
+   "rush": 0,
    "flush": 0,
    "ask": 0,
    "label": "样本不足",
-   "rush_share": 100.0,
+   "rush_share": null,
    "small": true,
    "named": false,
    "emotion": {
     "label": "样本不足",
-    "greed": 1,
+    "greed": 0,
     "fear": 0,
-    "greed_share": 100.0
+    "greed_share": null
    },
    "stance": {
     "label": "样本不足",
@@ -1210,13 +1069,13 @@
    }
   },
   {
-   "symbol": "GOOGL",
-   "posts": 5,
-   "rush": 1,
+   "symbol": "INTC",
+   "posts": 3,
+   "rush": 0,
    "flush": 0,
    "ask": 0,
    "label": "样本不足",
-   "rush_share": 100.0,
+   "rush_share": null,
    "small": true,
    "named": false,
    "emotion": {
@@ -1236,51 +1095,37 @@
  "keyword_yield": [
   {
    "source": "GUBA",
-   "sector": "ant",
-   "keyword": "usANT",
-   "posts": 256,
-   "rush": 6,
-   "flush": 6,
-   "ask": 0,
-   "stance": 13,
-   "excluded": 2,
-   "yield_pct": 4.7,
-   "stance_yield_pct": 9.8,
-   "current": true
-  },
-  {
-   "source": "GUBA",
-   "sector": "crypto",
-   "keyword": "usIBIT",
-   "posts": 48,
-   "rush": 2,
-   "flush": 1,
-   "ask": 2,
-   "stance": 1,
-   "excluded": 0,
-   "yield_pct": 10.4,
-   "stance_yield_pct": 12.5,
-   "current": true
-  },
-  {
-   "source": "GUBA",
    "sector": "nasdaq",
    "keyword": "usQQQ",
-   "posts": 29,
+   "posts": 11,
    "rush": 0,
    "flush": 0,
    "ask": 0,
    "stance": 1,
    "excluded": 0,
    "yield_pct": 0.0,
-   "stance_yield_pct": 3.4,
+   "stance_yield_pct": 9.1,
    "current": true
   },
   {
    "source": "GUBA",
    "sector": "nasdaq",
    "keyword": "usSPY",
-   "posts": 1,
+   "posts": 2,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 0,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
+   "current": true
+  },
+  {
+   "source": "GUBA",
+   "sector": "nasdaq",
+   "keyword": "usTQQQ",
+   "posts": 7,
    "rush": 0,
    "flush": 0,
    "ask": 0,
@@ -1294,48 +1139,76 @@
    "source": "GUBA",
    "sector": "us_semis",
    "keyword": "usNVDA",
-   "posts": 129,
-   "rush": 5,
-   "flush": 5,
+   "posts": 40,
+   "rush": 4,
+   "flush": 0,
    "ask": 0,
-   "stance": 7,
-   "excluded": 3,
-   "yield_pct": 7.8,
-   "stance_yield_pct": 13.2,
+   "stance": 5,
+   "excluded": 1,
+   "yield_pct": 10.0,
+   "stance_yield_pct": 22.5,
    "current": true
   },
   {
    "source": "GUBA",
    "sector": "us_semis",
    "keyword": "usAMD",
-   "posts": 49,
-   "rush": 0,
-   "flush": 2,
+   "posts": 32,
+   "rush": 1,
+   "flush": 1,
    "ask": 0,
    "stance": 0,
    "excluded": 1,
-   "yield_pct": 4.1,
-   "stance_yield_pct": 4.1,
+   "yield_pct": 6.2,
+   "stance_yield_pct": 6.2,
    "current": true
   },
   {
    "source": "GUBA",
    "sector": "us_semis",
    "keyword": "usSOXX",
-   "posts": 66,
+   "posts": 22,
    "rush": 0,
    "flush": 0,
    "ask": 0,
-   "stance": 1,
-   "excluded": 0,
+   "stance": 0,
+   "excluded": 2,
    "yield_pct": 0.0,
-   "stance_yield_pct": 1.5,
+   "stance_yield_pct": 0.0,
    "current": true
   },
   {
-   "source": "GUBA",
-   "sector": "us_semis",
-   "keyword": "usSMH",
+   "source": "TIGER",
+   "sector": "ant",
+   "keyword": "ANT",
+   "posts": 6,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 2,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
+   "current": true
+  },
+  {
+   "source": "TIGER",
+   "sector": "crypto",
+   "keyword": "MSTR",
+   "posts": 7,
+   "rush": 0,
+   "flush": 1,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 5,
+   "yield_pct": 14.3,
+   "stance_yield_pct": 14.3,
+   "current": true
+  },
+  {
+   "source": "TIGER",
+   "sector": "crypto",
+   "keyword": "BTC",
    "posts": 1,
    "rush": 0,
    "flush": 0,
@@ -1348,114 +1221,100 @@
   },
   {
    "source": "TIGER",
-   "sector": "ant",
-   "keyword": "ANT",
-   "posts": 16,
+   "sector": "crypto",
+   "keyword": "IBIT",
+   "posts": 2,
    "rush": 0,
-   "flush": 1,
+   "flush": 0,
    "ask": 0,
    "stance": 0,
    "excluded": 0,
-   "yield_pct": 6.2,
-   "stance_yield_pct": 6.2,
-   "current": true
-  },
-  {
-   "source": "TIGER",
-   "sector": "crypto",
-   "keyword": "IBIT",
-   "posts": 9,
-   "rush": 0,
-   "flush": 1,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 2,
-   "yield_pct": 11.1,
-   "stance_yield_pct": 11.1,
-   "current": true
-  },
-  {
-   "source": "TIGER",
-   "sector": "crypto",
-   "keyword": "BTC",
-   "posts": 4,
-   "rush": 0,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 1,
    "yield_pct": 0.0,
    "stance_yield_pct": 0.0,
-   "current": true
-  },
-  {
-   "source": "TIGER",
-   "sector": "crypto",
-   "keyword": "ETH",
-   "posts": 3,
-   "rush": 0,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 1,
-   "yield_pct": 0.0,
-   "stance_yield_pct": 0.0,
-   "current": true
-  },
-  {
-   "source": "TIGER",
-   "sector": "nasdaq",
-   "keyword": "SPY",
-   "posts": 10,
-   "rush": 1,
-   "flush": 2,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 5,
-   "yield_pct": 30.0,
-   "stance_yield_pct": 30.0,
    "current": true
   },
   {
    "source": "TIGER",
    "sector": "nasdaq",
    "keyword": "QQQ",
-   "posts": 12,
-   "rush": 0,
-   "flush": 1,
+   "posts": 8,
+   "rush": 1,
+   "flush": 2,
+   "ask": 0,
+   "stance": 1,
+   "excluded": 0,
+   "yield_pct": 37.5,
+   "stance_yield_pct": 50.0,
+   "current": true
+  },
+  {
+   "source": "TIGER",
+   "sector": "nasdaq",
+   "keyword": "SPY",
+   "posts": 7,
+   "rush": 1,
+   "flush": 0,
    "ask": 0,
    "stance": 0,
-   "excluded": 4,
-   "yield_pct": 8.3,
-   "stance_yield_pct": 8.3,
+   "excluded": 3,
+   "yield_pct": 14.3,
+   "stance_yield_pct": 14.3,
+   "current": true
+  },
+  {
+   "source": "TIGER",
+   "sector": "nasdaq",
+   "keyword": "TQQQ",
+   "posts": 1,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 0,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
    "current": true
   },
   {
    "source": "TIGER",
    "sector": "us_semis",
-   "keyword": "SOXX",
-   "posts": 19,
-   "rush": 0,
-   "flush": 1,
+   "keyword": "SOXL",
+   "posts": 8,
+   "rush": 4,
+   "flush": 0,
    "ask": 0,
    "stance": 0,
-   "excluded": 6,
-   "yield_pct": 5.3,
-   "stance_yield_pct": 5.3,
+   "excluded": 1,
+   "yield_pct": 50.0,
+   "stance_yield_pct": 50.0,
    "current": true
   },
   {
    "source": "TIGER",
    "sector": "us_semis",
    "keyword": "NVDA",
-   "posts": 84,
-   "rush": 2,
+   "posts": 37,
+   "rush": 0,
    "flush": 2,
+   "ask": 1,
+   "stance": 5,
+   "excluded": 3,
+   "yield_pct": 8.1,
+   "stance_yield_pct": 21.6,
+   "current": true
+  },
+  {
+   "source": "TIGER",
+   "sector": "us_semis",
+   "keyword": "SOXX",
+   "posts": 5,
+   "rush": 0,
+   "flush": 0,
    "ask": 0,
-   "stance": 4,
-   "excluded": 17,
-   "yield_pct": 4.8,
-   "stance_yield_pct": 9.5,
+   "stance": 0,
+   "excluded": 1,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
    "current": true
   },
   {
@@ -1476,6 +1335,188 @@
    "source": "TIGER",
    "sector": "us_semis",
    "keyword": "AMD",
+   "posts": 2,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 2,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "ANT被套",
+   "posts": 23,
+   "rush": 0,
+   "flush": 4,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 1,
+   "yield_pct": 17.4,
+   "stance_yield_pct": 17.4,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "ANT止盈",
+   "posts": 15,
+   "rush": 0,
+   "flush": 2,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 1,
+   "yield_pct": 13.3,
+   "stance_yield_pct": 13.3,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "ANT收益",
+   "posts": 18,
+   "rush": 0,
+   "flush": 1,
+   "ask": 0,
+   "stance": 1,
+   "excluded": 1,
+   "yield_pct": 5.6,
+   "stance_yield_pct": 11.1,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "ANT美股",
+   "posts": 20,
+   "rush": 1,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 0,
+   "yield_pct": 5.0,
+   "stance_yield_pct": 5.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "Anthropic割肉",
+   "posts": 20,
+   "rush": 1,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 3,
+   "yield_pct": 5.0,
+   "stance_yield_pct": 5.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "Anthropic股价",
+   "posts": 21,
+   "rush": 1,
+   "flush": 0,
+   "ask": 0,
+   "stance": 1,
+   "excluded": 1,
+   "yield_pct": 4.8,
+   "stance_yield_pct": 9.5,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "ANT持仓",
+   "posts": 16,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 1,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "Anthropic还能买吗",
+   "posts": 16,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 1,
+   "excluded": 1,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 6.2,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "ANT股票",
+   "posts": 20,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 2,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "买ANT",
+   "posts": 10,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 0,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "做空ANT",
+   "posts": 14,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 2,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "ANT亏了",
+   "posts": 5,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 0,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "ant",
+   "keyword": "ANT加仓",
    "posts": 4,
    "rush": 0,
    "flush": 0,
@@ -1488,571 +1529,375 @@
   },
   {
    "source": "XHS",
-   "sector": "ant",
-   "keyword": "买ANT",
-   "posts": 29,
-   "rush": 3,
-   "flush": 1,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 4,
-   "yield_pct": 13.8,
-   "stance_yield_pct": 13.8,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "ant",
-   "keyword": "ANT持仓",
-   "posts": 26,
-   "rush": 1,
-   "flush": 1,
+   "sector": "crypto",
+   "keyword": "比特币清仓",
+   "posts": 15,
+   "rush": 0,
+   "flush": 2,
    "ask": 0,
    "stance": 0,
    "excluded": 7,
-   "yield_pct": 7.7,
-   "stance_yield_pct": 7.7,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "ant",
-   "keyword": "ANT股票",
-   "posts": 27,
-   "rush": 2,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 5,
-   "yield_pct": 7.4,
-   "stance_yield_pct": 7.4,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "ant",
-   "keyword": "Anthropic股价",
-   "posts": 27,
-   "rush": 2,
-   "flush": 0,
-   "ask": 0,
-   "stance": 1,
-   "excluded": 2,
-   "yield_pct": 7.4,
-   "stance_yield_pct": 11.1,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "ant",
-   "keyword": "ANT加仓",
-   "posts": 29,
-   "rush": 2,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 4,
-   "yield_pct": 6.9,
-   "stance_yield_pct": 6.9,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "ant",
-   "keyword": "ANT收益",
-   "posts": 27,
-   "rush": 0,
-   "flush": 1,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 5,
-   "yield_pct": 3.7,
-   "stance_yield_pct": 3.7,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "ant",
-   "keyword": "ANT美股",
-   "posts": 33,
-   "rush": 1,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 8,
-   "yield_pct": 3.0,
-   "stance_yield_pct": 3.0,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "ant",
-   "keyword": "做空ANT",
-   "posts": 28,
-   "rush": 0,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 10,
-   "yield_pct": 0.0,
-   "stance_yield_pct": 0.0,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "ant",
-   "keyword": "Anthropic割肉",
-   "posts": 33,
-   "rush": 0,
-   "flush": 0,
-   "ask": 0,
-   "stance": 1,
-   "excluded": 4,
-   "yield_pct": 0.0,
-   "stance_yield_pct": 3.0,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "crypto",
-   "keyword": "比特币清仓",
-   "posts": 30,
-   "rush": 0,
-   "flush": 4,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 11,
    "yield_pct": 13.3,
    "stance_yield_pct": 13.3,
    "current": true
   },
   {
    "source": "XHS",
-   "sector": "crypto",
-   "keyword": "比特币亏了",
-   "posts": 31,
-   "rush": 0,
-   "flush": 1,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 7,
-   "yield_pct": 3.2,
-   "stance_yield_pct": 3.2,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "crypto",
-   "keyword": "以太坊清仓",
-   "posts": 35,
-   "rush": 0,
-   "flush": 1,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 31,
-   "yield_pct": 2.9,
-   "stance_yield_pct": 2.9,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "crypto",
-   "keyword": "买以太坊",
-   "posts": 34,
-   "rush": 1,
+   "sector": "nasdaq",
+   "keyword": "加仓纳指",
+   "posts": 21,
+   "rush": 8,
    "flush": 0,
    "ask": 0,
    "stance": 0,
-   "excluded": 25,
-   "yield_pct": 2.9,
-   "stance_yield_pct": 2.9,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "crypto",
-   "keyword": "比特币加仓",
-   "posts": 35,
-   "rush": 1,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 26,
-   "yield_pct": 2.9,
-   "stance_yield_pct": 2.9,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "crypto",
-   "keyword": "买比特币",
-   "posts": 36,
-   "rush": 0,
-   "flush": 1,
-   "ask": 0,
-   "stance": 2,
-   "excluded": 15,
-   "yield_pct": 2.8,
-   "stance_yield_pct": 8.3,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "crypto",
-   "keyword": "以太坊",
-   "posts": 37,
-   "rush": 1,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 22,
-   "yield_pct": 2.7,
-   "stance_yield_pct": 2.7,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "crypto",
-   "keyword": "以太坊抄底",
-   "posts": 37,
-   "rush": 1,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 33,
-   "yield_pct": 2.7,
-   "stance_yield_pct": 2.7,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "crypto",
-   "keyword": "以太坊加仓",
-   "posts": 39,
-   "rush": 1,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 37,
-   "yield_pct": 2.6,
-   "stance_yield_pct": 2.6,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "crypto",
-   "keyword": "ETH抄底",
-   "posts": 37,
-   "rush": 0,
-   "flush": 0,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 33,
-   "yield_pct": 0.0,
-   "stance_yield_pct": 0.0,
+   "excluded": 1,
+   "yield_pct": 38.1,
+   "stance_yield_pct": 38.1,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "nasdaq",
    "keyword": "美股加仓",
-   "posts": 32,
-   "rush": 13,
+   "posts": 24,
+   "rush": 9,
    "flush": 0,
    "ask": 0,
    "stance": 0,
    "excluded": 3,
-   "yield_pct": 40.6,
-   "stance_yield_pct": 40.6,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "nasdaq",
-   "keyword": "加仓纳指",
-   "posts": 27,
-   "rush": 10,
-   "flush": 0,
-   "ask": 0,
-   "stance": 1,
-   "excluded": 0,
-   "yield_pct": 37.0,
-   "stance_yield_pct": 40.7,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "nasdaq",
-   "keyword": "美股清仓",
-   "posts": 29,
-   "rush": 2,
-   "flush": 8,
-   "ask": 0,
-   "stance": 1,
-   "excluded": 3,
-   "yield_pct": 34.5,
-   "stance_yield_pct": 37.9,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "nasdaq",
-   "keyword": "美股割肉",
-   "posts": 27,
-   "rush": 1,
-   "flush": 6,
-   "ask": 0,
-   "stance": 0,
-   "excluded": 0,
-   "yield_pct": 25.9,
-   "stance_yield_pct": 25.9,
+   "yield_pct": 37.5,
+   "stance_yield_pct": 37.5,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "nasdaq",
    "keyword": "美股抄底",
-   "posts": 26,
-   "rush": 4,
-   "flush": 1,
-   "ask": 1,
-   "stance": 0,
-   "excluded": 1,
-   "yield_pct": 23.1,
-   "stance_yield_pct": 23.1,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "nasdaq",
-   "keyword": "美股亏了",
-   "posts": 33,
+   "posts": 19,
    "rush": 1,
-   "flush": 5,
-   "ask": 0,
+   "flush": 1,
+   "ask": 3,
    "stance": 1,
-   "excluded": 0,
-   "yield_pct": 18.2,
-   "stance_yield_pct": 21.2,
+   "excluded": 1,
+   "yield_pct": 26.3,
+   "stance_yield_pct": 31.6,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "nasdaq",
-   "keyword": "美股止损",
-   "posts": 30,
-   "rush": 0,
+   "keyword": "美股清仓",
+   "posts": 19,
+   "rush": 1,
    "flush": 3,
    "ask": 0,
-   "stance": 1,
-   "excluded": 6,
-   "yield_pct": 10.0,
-   "stance_yield_pct": 13.3,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "nasdaq",
-   "keyword": "美股梭哈",
-   "posts": 32,
-   "rush": 3,
-   "flush": 0,
-   "ask": 0,
    "stance": 0,
-   "excluded": 2,
-   "yield_pct": 9.4,
-   "stance_yield_pct": 9.4,
+   "excluded": 0,
+   "yield_pct": 21.1,
+   "stance_yield_pct": 21.1,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "nasdaq",
    "keyword": "纳指抄底",
-   "posts": 34,
-   "rush": 2,
+   "posts": 26,
+   "rush": 3,
    "flush": 1,
    "ask": 0,
-   "stance": 1,
-   "excluded": 2,
-   "yield_pct": 8.8,
-   "stance_yield_pct": 11.8,
+   "stance": 0,
+   "excluded": 5,
+   "yield_pct": 15.4,
+   "stance_yield_pct": 15.4,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "nasdaq",
    "keyword": "美股减仓",
-   "posts": 30,
-   "rush": 0,
-   "flush": 1,
+   "posts": 21,
+   "rush": 1,
+   "flush": 2,
    "ask": 0,
    "stance": 0,
-   "excluded": 11,
-   "yield_pct": 3.3,
-   "stance_yield_pct": 3.3,
+   "excluded": 7,
+   "yield_pct": 14.3,
+   "stance_yield_pct": 14.3,
    "current": true
   },
   {
    "source": "XHS",
-   "sector": "us_semis",
-   "keyword": "买入英伟达",
-   "posts": 22,
-   "rush": 6,
+   "sector": "nasdaq",
+   "keyword": "美股止损",
+   "posts": 15,
+   "rush": 0,
+   "flush": 2,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 3,
+   "yield_pct": 13.3,
+   "stance_yield_pct": 13.3,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "nasdaq",
+   "keyword": "美股割肉",
+   "posts": 20,
+   "rush": 0,
+   "flush": 0,
+   "ask": 1,
+   "stance": 0,
+   "excluded": 5,
+   "yield_pct": 5.0,
+   "stance_yield_pct": 5.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "nasdaq",
+   "keyword": "美股梭哈",
+   "posts": 21,
+   "rush": 1,
    "flush": 0,
    "ask": 0,
    "stance": 0,
-   "excluded": 4,
-   "yield_pct": 27.3,
-   "stance_yield_pct": 27.3,
+   "excluded": 3,
+   "yield_pct": 4.8,
+   "stance_yield_pct": 4.8,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "nasdaq",
+   "keyword": "美股亏了",
+   "posts": 24,
+   "rush": 0,
+   "flush": 1,
+   "ask": 0,
+   "stance": 1,
+   "excluded": 2,
+   "yield_pct": 4.2,
+   "stance_yield_pct": 8.3,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "us_semis",
    "keyword": "抄底英伟达",
-   "posts": 37,
-   "rush": 6,
-   "flush": 0,
+   "posts": 19,
+   "rush": 2,
+   "flush": 1,
    "ask": 3,
-   "stance": 2,
-   "excluded": 4,
-   "yield_pct": 24.3,
-   "stance_yield_pct": 29.7,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "us_semis",
-   "keyword": "英伟达还能买吗",
-   "posts": 35,
-   "rush": 3,
-   "flush": 1,
-   "ask": 2,
    "stance": 0,
-   "excluded": 3,
-   "yield_pct": 17.1,
-   "stance_yield_pct": 17.1,
-   "current": true
-  },
-  {
-   "source": "XHS",
-   "sector": "us_semis",
-   "keyword": "半导体抄底",
-   "posts": 36,
-   "rush": 4,
-   "flush": 1,
-   "ask": 0,
-   "stance": 1,
    "excluded": 1,
-   "yield_pct": 13.9,
-   "stance_yield_pct": 16.7,
+   "yield_pct": 31.6,
+   "stance_yield_pct": 31.6,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "us_semis",
    "keyword": "半导体加仓",
-   "posts": 37,
-   "rush": 3,
-   "flush": 1,
+   "posts": 23,
+   "rush": 5,
+   "flush": 0,
    "ask": 0,
    "stance": 0,
-   "excluded": 2,
-   "yield_pct": 10.8,
-   "stance_yield_pct": 10.8,
+   "excluded": 3,
+   "yield_pct": 21.7,
+   "stance_yield_pct": 21.7,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "us_semis",
-   "keyword": "英伟达清仓",
-   "posts": 33,
-   "rush": 2,
-   "flush": 0,
-   "ask": 1,
+   "keyword": "英伟达被套",
+   "posts": 23,
+   "rush": 0,
+   "flush": 3,
+   "ask": 0,
    "stance": 0,
    "excluded": 5,
-   "yield_pct": 9.1,
-   "stance_yield_pct": 9.1,
+   "yield_pct": 13.0,
+   "stance_yield_pct": 13.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "us_semis",
+   "keyword": "买入英伟达",
+   "posts": 18,
+   "rush": 2,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 2,
+   "yield_pct": 11.1,
+   "stance_yield_pct": 11.1,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "us_semis",
    "keyword": "SOXL",
-   "posts": 27,
+   "posts": 18,
    "rush": 1,
    "flush": 1,
    "ask": 0,
-   "stance": 0,
-   "excluded": 1,
-   "yield_pct": 7.4,
-   "stance_yield_pct": 7.4,
+   "stance": 1,
+   "excluded": 3,
+   "yield_pct": 11.1,
+   "stance_yield_pct": 16.7,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "us_semis",
-   "keyword": "AMD抄底",
-   "posts": 30,
-   "rush": 0,
+   "keyword": "半导体抄底",
+   "posts": 23,
+   "rush": 1,
    "flush": 1,
    "ask": 0,
    "stance": 0,
-   "excluded": 2,
-   "yield_pct": 3.3,
-   "stance_yield_pct": 3.3,
+   "excluded": 6,
+   "yield_pct": 8.7,
+   "stance_yield_pct": 8.7,
    "current": true
   },
   {
    "source": "XHS",
    "sector": "us_semis",
    "keyword": "AMD加仓",
-   "posts": 33,
+   "posts": 19,
    "rush": 0,
    "flush": 1,
    "ask": 0,
    "stance": 0,
-   "excluded": 10,
-   "yield_pct": 3.0,
-   "stance_yield_pct": 3.0,
+   "excluded": 2,
+   "yield_pct": 5.3,
+   "stance_yield_pct": 5.3,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "us_semis",
+   "keyword": "英伟达清仓",
+   "posts": 22,
+   "rush": 0,
+   "flush": 1,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 2,
+   "yield_pct": 4.5,
+   "stance_yield_pct": 4.5,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "us_semis",
+   "keyword": "英伟达还能买吗",
+   "posts": 25,
+   "rush": 1,
+   "flush": 0,
+   "ask": 0,
+   "stance": 2,
+   "excluded": 3,
+   "yield_pct": 4.0,
+   "stance_yield_pct": 12.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "us_semis",
+   "keyword": "AMD抄底",
+   "posts": 16,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 1,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "us_semis",
+   "keyword": "AMD还能买吗",
+   "posts": 21,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 1,
+   "excluded": 2,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 4.8,
+   "current": true
+  },
+  {
+   "source": "XHS",
+   "sector": "us_semis",
+   "keyword": "AMD被套",
+   "posts": 12,
+   "rush": 0,
+   "flush": 0,
+   "ask": 0,
+   "stance": 0,
+   "excluded": 2,
+   "yield_pct": 0.0,
+   "stance_yield_pct": 0.0,
    "current": true
   }
  ],
  "overlap": {
-  "posts": 82,
+  "posts": 35,
   "pairs": {
-   "nasdaq+us_semis": 26,
-   "crypto+nasdaq+us_semis": 7,
-   "ant+nasdaq+us_semis": 3,
-   "ant+nasdaq": 8,
-   "crypto+nasdaq": 6,
-   "ant+crypto+nasdaq": 1,
-   "crypto+us_semis": 16,
-   "ant+crypto+us_semis": 3,
-   "ant+us_semis": 7,
-   "ant+crypto": 5
+   "nasdaq+us_semis": 27,
+   "ant+nasdaq+us_semis": 2,
+   "ant+nasdaq": 2,
+   "ant+us_semis": 4
   },
   "by_sector": {
-   "nasdaq": 51,
-   "us_semis": 62,
-   "ant": 27,
-   "crypto": 38
+   "nasdaq": 31,
+   "us_semis": 33,
+   "ant": 8,
+   "crypto": 0
   },
   "rule": "同一帖出现在多个板块时，每个板块都计入（用户 2026-12-04 决定）"
  },
  "run_manifest": {
-  "run_id": "20261210T162827",
-  "started_at": "2026-12-10T16:28:27.474711",
+  "run_id": "20261214T094700",
+  "started_at": "2026-12-14T09:47:00.232358",
   "status": "success",
-  "total_posts": 1661,
+  "total_posts": 988,
   "by_source": {
-   "XHS": 865,
-   "GUBA": 603,
-   "TIGER": 193
+   "XHS": 607,
+   "GUBA": 210,
+   "TIGER": 171
   },
-  "missing_sources": [],
-  "guba_missing_boards": {},
+  "missing_sources": [
+   {
+    "sector": "ant",
+    "source": "GUBA"
+   },
+   {
+    "sector": "crypto",
+    "source": "GUBA"
+   }
+  ],
+  "guba_missing_boards": {
+   "us_semis": [
+    "usSOXL"
+   ],
+   "ant": [
+    "usANT"
+   ],
+   "crypto": [
+    "usIBIT",
+    "usMSTR"
+   ]
+  },
   "source_modes": {
    "xhs": "chrome_capture",
    "guba": "chrome_capture",
@@ -2062,61 +1907,77 @@
    "max_age_days": 7,
    "dropped_by_sector": {
     "nasdaq": 0,
-    "us_semis": 0,
-    "ant": 0,
+    "us_semis": 7,
+    "ant": 51,
     "crypto": 0
    },
-   "dropped_total": 0
+   "dropped_total": 58
   },
-  "sector_sum": 1765,
-  "dedup_cross_day": 161,
+  "sector_sum": 1037,
+  "dedup_cross_day": 277,
   "macro_status": "ok",
   "alerts_fired": 0,
   "alerts_enabled": true,
   "crawl_funnel": {
    "crawled": {
-    "xhs": 1424,
-    "guba": 1580,
-    "tiger": 295,
-    "total": 3299
+    "xhs": 893,
+    "guba": 227,
+    "tiger": 287,
+    "total": 1407
    },
    "crawled_overall": {
-    "xhs": 1036,
-    "guba": 1419,
-    "tiger": 252,
-    "total": 2707
+    "xhs": 869,
+    "guba": 227,
+    "tiger": 244,
+    "total": 1340
    },
-   "valid": 1661,
-   "new": 1508,
-   "seen_before": 153,
-   "personal": 1259,
+   "valid": 930,
+   "new": 665,
+   "seen_before": 265,
+   "personal": 575,
    "signals": {
-    "attitude": 113,
-    "emotion": 25,
-    "stance": 37
+    "attitude": 72,
+    "emotion": 14,
+    "stance": 22
    }
   },
-  "xhs_missing_keywords": {}
+  "xhs_missing_keywords": {
+   "crypto": [
+    "以太坊加仓",
+    "买以太坊",
+    "比特币加仓",
+    "以太坊",
+    "以太坊清仓",
+    "比特币亏了",
+    "ETH抄底",
+    "以太坊抄底",
+    "买比特币",
+    "大饼抄底",
+    "大饼被套",
+    "币圈亏麻",
+    "合约爆仓"
+   ]
+  }
  },
  "public": true,
  "public_notice": "公开版：只放占比和标签，不放原帖原话、用户名和链接。下载仓库、用自己的 Chrome 登录状态跑流程，本机看板就是含原话的完整版。",
  "public_guide": [
   {
    "title": "怎么抓",
-   "text": "用 Claude in Chrome 在你自己的 Chrome 读小红书搜索页、东方财富股吧；老虎社区和 Yahoo 收市价走公开接口。不用任何 API 或密钥，但小红书要你自己登录、滑块自己解，所以跑的时候 Mac、Chrome、Claude 桌面 app 要开着。"
+   "text": "用 Claude in Chrome 在你自己的 Chrome 读小红书搜索页、东方财富股吧；老虎社区和 Yahoo 收市价走公开接口。无需填写 API 密钥，但小红书要你自己登录、滑块自己解，所以跑的时候 Mac、Chrome、Claude 桌面 app 要开着。"
   },
   {
    "title": "会不会自己改进",
-   "text": "每天运行自动记 logging，程序出错由排程里的 Claude 当场修；每天记搜索词命中率和最常见的词；每周一次总检（搜索词周检＋词表全表）找出命中率低的搜索词、一周没命中的词。改词表、换搜索词、改门槛只提建议，要你同意才改。"
+   "text": "每天运行自动记 logging，程序出错由排程里的 Claude 当场修；每天记搜索词命中率和最常见的词；每周总检复核搜索词命中率、词表和分类的精确率与召回率。改词表、换搜索词、改门槛只提建议，要你同意才改。"
   },
   {
    "title": "怎么算",
-   "text": "每帖按词表分冲进／逃出（已做 2 分、想做 1 分）、贪婪／恐慌、看多／看空；占比 ≥65% 冲进、≥55% 偏冲进、45–55% 拉锯，以此类推，不足 5 帖标样本不足。只算 7 天内、去重后的个人帖，新闻／教程／推广不计（币帖只在加密货币组计）；三项都最强且同向才报「极度看多／看空」。规则未经回测，不构成投资建议。"
+   "text": "每帖按词表分冲进／逃出（已做 2 分、想做 1 分）、贪婪／恐慌、看多／看空；占比 ≥65% 冲进、≥55% 偏冲进、45–55% 拉锯，以此类推，不足 5 帖标样本不足。只算 7 天内、去重后的个人帖，新闻／教程／推广不计（币帖只在加密货币组计）；三项都最强且同向才报「极度看多／看空」。回测仍在积累样本，不构成投资建议。"
   },
   {
    "title": "GitHub 与公开看板",
    "text": "仓库 github.com/Tsanhl/mom-index-retailer-public-（程序、说明、去掉原话的看板数据）；看板 https://tsanhl.github.io/mom-index-retailer-public-/，由原作者决定何时更新。下载后照 SETUP.md 设置，每天几点跑你自己定，本机看板是含原话、每天更新的完整版。"
   }
  ],
- "published_at": "2026-12-10T16:29:44"
+ "published_at": "2026-12-14T15:42:35"
 }
